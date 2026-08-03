@@ -1,37 +1,42 @@
 package GestionDePedidos;
 
-import GestionDelMenu.Plato;
-import GestionDeMesasYReservas.Mesa;
-import GestionDeMesasYReservas.EstadoMesa;
-import GestionDeMeseros.Mesero;
 import GestionDeClientes.Cliente;
+import GestionDeMesasYReservas.EstadoMesa;
+import GestionDeMesasYReservas.Mesa;
+import GestionDeMesasYReservas.MesaNoEncontradaException;
+import GestionDeMeseros.Mesero;
+import GestionDelMenu.Plato;
+import GestionDelMenu.PlatoNoEncontradoException;
+import java.io.IOException;
+import java.io.InvalidClassException;
+import java.io.ObjectInputStream;
+import java.io.ObjectOutputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Scanner;
+import javax.swing.JOptionPane;
 
 public class MenuGestionDePedidos {
 
-    // Lista de pedidos registrados en el sistema
+    // Manejo de la ruta con java.nio.file.Path
+    private final Path carpeta = Path.of("datos");
+    private final Path archivo = carpeta.resolve("pedidos.dat");
+
+    // Estructuras de datos compartidas
     private ArrayList<Pedido> pedidos;
-
-    // Lista de clientes del sistema
     private ArrayList<Cliente> clientes;
-
-    // Lista de meseros disponibles
     private ArrayList<Mesero> meseros;
-
-    // Lista de mesas del restaurante
     private ArrayList<Mesa> mesas;
-
-    // Lista de platos del menú
     private ArrayList<Plato> platos;
 
-    // Scanner para entrada de datos por consola
+    // Scanner para entrada por consola
     private Scanner sc;
 
-    // Contador para generar IDs de pedidos
+    // Contador secuencial para IDs de pedidos
     private int contadorPedidos = 1;
 
-    // Constructor: recibe todas las estructuras del sistema
+    // Constructor: sincroniza datos y carga persitencia .DAT
     public MenuGestionDePedidos(ArrayList<Pedido> pedidos,
                                 ArrayList<Cliente> clientes,
                                 ArrayList<Mesero> meseros,
@@ -44,16 +49,121 @@ public class MenuGestionDePedidos {
         this.mesas = mesas;
         this.platos = platos;
         this.sc = new Scanner(System.in);
+
+        cargarPedidosDesdeArchivo();
+        sincronizarContadorPedidos();
     }
 
-    // Inicia el menú principal de gestión de pedidos
-    public void iniciarMenu() {
+    // ---------------- PERSISTENCIA CON JAVA.NIO.FILE ----------------
 
+    @SuppressWarnings("unchecked")
+    private void cargarPedidosDesdeArchivo() {
+        if (!Files.exists(archivo)) {
+            System.out.println("El archivo " + archivo + " todavia no existe. Se iniciara una lista vacia.");
+            return;
+        }
+
+        try (ObjectInputStream entrada = new ObjectInputStream(Files.newInputStream(archivo))) {
+            ArrayList<Pedido> cargados = (ArrayList<Pedido>) entrada.readObject();
+            this.pedidos.clear();
+            this.pedidos.addAll(cargados);
+            System.out.println("Pedidos cargados correctamente desde " + archivo.toAbsolutePath());
+        } catch (InvalidClassException e) {
+            JOptionPane.showMessageDialog(null, "La version de la clase no es compatible: " + e.getMessage(), "Error de Version", JOptionPane.ERROR_MESSAGE);
+        } catch (ClassNotFoundException e) {
+            JOptionPane.showMessageDialog(null, "No se encontro la clase: " + e.getMessage(), "Error de Clase", JOptionPane.ERROR_MESSAGE);
+        } catch (IOException e) {
+            JOptionPane.showMessageDialog(null, "Error al leer el archivo: " + e.getMessage(), "Error I/O", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private void guardarPedidosEnArchivo() {
+        try {
+            Files.createDirectories(carpeta);
+
+            try (ObjectOutputStream salida = new ObjectOutputStream(Files.newOutputStream(archivo))) {
+                salida.writeObject(pedidos);
+                System.out.println("Pedidos guardados correctamente en " + archivo);
+            }
+        } catch (IOException e) {
+            JOptionPane.showMessageDialog(null, "Error al guardar el archivo: " + e.getMessage(), "Error I/O", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    // Sincroniza el ID correlativo segun los pedidos existentes al iniciar
+    private void sincronizarContadorPedidos() {
+        int max = 0;
+        for (Pedido p : pedidos) {
+            if (p.getNumeroPedido() != null && p.getNumeroPedido().startsWith("P")) {
+                try {
+                    int num = Integer.parseInt(p.getNumeroPedido().substring(1));
+                    if (num > max) max = num;
+                } catch (NumberFormatException ignored) {}
+            }
+        }
+        this.contadorPedidos = max + 1;
+    }
+
+    // ---------------- MÉTODOS AUXILIARES DE BÚSQUEDA Y LECTURA ----------------
+
+    // Busca una mesa o lanza MesaNoEncontradaException
+    private Mesa buscarMesa(int numero) throws MesaNoEncontradaException {
+        for (Mesa m : mesas) {
+            if (m.getNumero() == numero) {
+                return m;
+            }
+        }
+        throw new MesaNoEncontradaException("La mesa numero " + numero + " no existe.");
+    }
+
+    // Busca un pedido por mesa o lanza PedidoNoEncontradoException
+    private Pedido buscarPedidoPorMesa(Mesa mesa) throws PedidoNoEncontradoException {
+        for (Pedido p : pedidos) {
+            if (p.getMesa().equals(mesa) && p.getEstado() != EstadoPedido.PAGADO && p.getEstado() != EstadoPedido.CANCELADO) {
+                return p;
+            }
+        }
+        throw new PedidoNoEncontradoException(mesa.getNumero());
+    }
+
+    // Busca un plato por su nombre o lanza PlatoNoEncontradoException
+    private Plato buscarPlato(String nombre) throws PlatoNoEncontradoException {
+        for (Plato plato : platos) {
+            if (plato.getNombre().equalsIgnoreCase(nombre.trim())) {
+                return plato;
+            }
+        }
+        throw new PlatoNoEncontradoException("No existe ningun plato en el menu con el nombre: " + nombre);
+    }
+
+    // Busca el mesero que atiende una mesa
+    private Mesero buscarMeseroPorMesa(Mesa mesa) {
+        for (Mesero m : meseros) {
+            if (m.getMesasAsignadas().contains(mesa)) {
+                return m;
+            }
+        }
+        return null;
+    }
+
+    // Lee enteros de consola con validacion
+    private int leerEntero() {
+        while (true) {
+            try {
+                return Integer.parseInt(sc.nextLine().trim());
+            } catch (NumberFormatException e) {
+                JOptionPane.showMessageDialog(null, "Debe ingresar un numero entero valido.", "Error de Formato", JOptionPane.ERROR_MESSAGE);
+                System.out.print("Vuelva a ingresar el numero: ");
+            }
+        }
+    }
+
+    // ---------------- LÓGICA DEL MENÚ DE OPCIONES ----------------
+
+    public void iniciarMenu() {
         int opcion;
 
         do {
-
-            // Menú de opciones
             System.out.println("\n===== GESTION DE PEDIDOS =====");
             System.out.println("1. Registrar pedido");
             System.out.println("2. Editar pedido");
@@ -65,311 +175,232 @@ public class MenuGestionDePedidos {
             opcion = leerEntero();
 
             switch (opcion) {
-
-                case 1:
-                    registrarPedido();
-                    break;
-
-                case 2:
-                    editarPedido();
-                    break;
-
-                case 3:
-                    mostrarPedidosActivos();
-                    break;
-
-                case 4:
-                    mostrarPedidosPorMesa();
-                    break;
-
-                case 5:
-                    System.out.println("Regresando al menu principal...");
-                    break;
-
-                default:
-                    System.out.println("Opcion invalida.");
+                case 1 -> registrarPedido();
+                case 2 -> editarPedido();
+                case 3 -> mostrarPedidosActivos();
+                case 4 -> mostrarPedidosPorMesa();
+                case 5 -> System.out.println("Regresando al menu principal...");
+                default -> JOptionPane.showMessageDialog(null, "Opcion no valida. Ingrese un numero entre 1 y 5.", "Opcion Invalida", JOptionPane.WARNING_MESSAGE);
             }
 
         } while (opcion != 5);
     }
 
-    // Lee un entero desde consola con validación
-    private int leerEntero() {
-
-        while (true) {
-
-            try {
-                return Integer.parseInt(sc.nextLine());
-            } catch (NumberFormatException e) {
-                System.out.print("Ingrese un numero valido: ");
-            }
-        }
-    }
-
-    // Busca un pedido activo asociado a una mesa específica
-    private Pedido buscarPedidoPorMesa(Mesa mesa) {
-
-        for (Pedido p : pedidos) {
-            if (p.getMesa().equals(mesa)) {
-                return p;
-            }
-        }
-
-        return null;
-    }
-
-    // Busca una mesa por número ingresado por el usuario
-    private Mesa buscarMesa() {
-
-        System.out.print("Numero de mesa: ");
-        int numero = Integer.parseInt(sc.nextLine());
-
-        for (Mesa mesa : mesas) {
-            if (mesa.getNumero() == numero) {
-                return mesa;
-            }
-        }
-
-        return null;
-    }
-
-    // Agrega un plato al pedido seleccionado
-    private void agregarPlato(Pedido pedido) {
-
-        Plato plato = buscarPlato();
-
-        if (plato == null) {
-            System.out.println("Plato no encontrado.");
-            return;
-        }
-
-        if (!plato.getDisponibilidad()) {
-            System.out.println("El plato no está disponible.");
-            return;
-        }
-
-        System.out.print("Cantidad: ");
-        int cantidad = Integer.parseInt(sc.nextLine());
-
-        pedido.agregarPlato(plato, cantidad);
-    }
-
-    // Busca un plato por nombre dentro del menú
-    private Plato buscarPlato() {
-
-        System.out.print("Nombre del plato: ");
-        String nombre = sc.nextLine();
-
-        for (Plato plato : platos) {
-
-            if (plato.getNombre().equalsIgnoreCase(nombre)) {
-                return plato;
-            }
-        }
-
-        return null;
-    }
-
-    // Elimina un plato del pedido
-    private void eliminarPlato(Pedido pedido) {
-
-        Plato plato = buscarPlato();
-
-        if (plato == null) {
-            System.out.println("Plato no encontrado.");
-            return;
-        }
-
-        pedido.eliminarPlato(plato);
-
-        System.out.println("Plato eliminado del pedido.");
-    }
-
-    // Cambia el estado del pedido (PENDIENTE, PREPARANDO, LISTO, etc.)
-    private void cambiarEstado(Pedido pedido) {
-
-        System.out.println("Estados disponibles:");
-
-        for (EstadoPedido e : EstadoPedido.values()) {
-            System.out.println("- " + e);
-        }
-
-        System.out.print("Nuevo estado: ");
-        String estadoStr = sc.nextLine();
-
-        try {
-
-            EstadoPedido nuevoEstado = EstadoPedido.valueOf(estadoStr.toUpperCase());
-
-            // Valida si la transición de estado es válida antes de cambiarlo
-            pedido.validarTransicionEstado(nuevoEstado);
-            pedido.cambiarEstado(nuevoEstado);
-
-            System.out.println("Estado actualizado.");
-
-        } catch (Exception e) {
-            System.out.println("Estado invalido.");
-        }
-    }
-
     // ---------------- OPCIÓN 1: REGISTRAR PEDIDO ----------------
     private void registrarPedido() {
+        try {
+            System.out.print("Numero de mesa para el pedido: ");
+            int numeroMesa = leerEntero();
 
-        Mesa mesa = buscarMesa();
+            Mesa mesa = buscarMesa(numeroMesa);
 
-        if (mesa == null) {
-            System.out.println("Mesa no encontrada.");
-            return;
+            if (mesa.getEstado() != EstadoMesa.OCUPADA) {
+                throw new IllegalStateException("La mesa #" + numeroMesa + " debe estar en estado OCUPADA para abrir un pedido.");
+            }
+
+            try {
+                Pedido existente = buscarPedidoPorMesa(mesa);
+                if (existente != null) {
+                    throw new IllegalStateException("La mesa #" + numeroMesa + " ya posee una comanda activa (" + existente.getNumeroPedido() + ").");
+                }
+            } catch (PedidoNoEncontradoException e) {
+                // Estado esperado: la mesa no debe tener pedido activo previo
+            }
+
+            Pedido nuevoPedido = new Pedido();
+            nuevoPedido.setNumeroPedido("P" + (contadorPedidos++));
+            nuevoPedido.setMesa(mesa);
+
+            if (mesa.getClienteActual() != null) {
+                nuevoPedido.setCliente(mesa.getClienteActual());
+            }
+
+            Mesero meseroAsignado = buscarMeseroPorMesa(mesa);
+            if (meseroAsignado != null) {
+                nuevoPedido.setMesero(meseroAsignado);
+            }
+
+            pedidos.add(nuevoPedido);
+            guardarPedidosEnArchivo();
+
+            JOptionPane.showMessageDialog(null, "Pedido " + nuevoPedido.getNumeroPedido() + " aperturado exitosamente para la Mesa #" + numeroMesa, "Exito", JOptionPane.INFORMATION_MESSAGE);
+            System.out.println("Pedido aperturado correctamente.");
+
+        } catch (MesaNoEncontradaException e) {
+            JOptionPane.showMessageDialog(null, e.getMessage(), "Mesa No Encontrada", JOptionPane.WARNING_MESSAGE);
+        } catch (IllegalStateException | IllegalArgumentException e) {
+            JOptionPane.showMessageDialog(null, e.getMessage(), "Error de Operacion", JOptionPane.ERROR_MESSAGE);
         }
-
-        // Solo se pueden crear pedidos en mesas ocupadas
-        if (mesa.getEstado() != EstadoMesa.OCUPADA) {
-            System.out.println("La mesa no esta ocupada.");
-            return;
-        }
-
-        // Evita duplicar pedidos en la misma mesa
-        Pedido existente = buscarPedidoPorMesa(mesa);
-
-        if (existente != null) {
-            System.out.println("Ya existe un pedido activo para esta mesa.");
-            return;
-        }
-
-        Pedido pedido = new Pedido();
-
-        // Genera número de pedido único
-        pedido.setNumeroPedido("P" + String.valueOf(contadorPedidos++));
-
-        pedido.setMesa(mesa);
-
-        // Asocia cliente actualmente sentado en la mesa
-        pedido.setCliente(mesa.getClienteActual());
-
-        pedidos.add(pedido);
-
-        System.out.println("Pedido creado: " + pedido.getNumeroPedido());
     }
 
     // ---------------- OPCIÓN 2: EDITAR PEDIDO ----------------
     private void editarPedido() {
-
         try {
+            System.out.print("Numero de mesa del pedido a editar: ");
+            int numeroMesa = leerEntero();
 
-            Mesa mesa = buscarMesa();
-
-            if (mesa == null) {
-                System.out.println("Mesa no encontrada.");
-                return;
-            }
-
+            Mesa mesa = buscarMesa(numeroMesa);
             Pedido pedido = buscarPedidoPorMesa(mesa);
-
-            if (pedido == null) {
-                System.out.println("No hay pedido para esa mesa.");
-                return;
-            }
 
             int op;
 
             do {
-
-                // Submenú de edición del pedido
-                System.out.println("\n===== EDITAR PEDIDO =====");
+                System.out.println("\n===== EDITAR PEDIDO " + pedido.getNumeroPedido() + " (MESA #" + numeroMesa + ") =====");
                 System.out.println("1. Agregar plato");
                 System.out.println("2. Eliminar plato");
                 System.out.println("3. Cambiar estado");
-                System.out.println("4. Ver pedido");
+                System.out.println("4. Ver detalle del pedido");
                 System.out.println("5. Salir");
                 System.out.print("Seleccione: ");
 
                 op = leerEntero();
 
                 switch (op) {
-
-                    case 1:
-                        agregarPlato(pedido);
-                        break;
-
-                    case 2:
-                        eliminarPlato(pedido);
-                        break;
-
-                    case 3:
-                        cambiarEstado(pedido);
-                        break;
-
-                    case 4:
+                    case 1 -> agregarPlatoAPedido(pedido);
+                    case 2 -> eliminarPlatoDePedido(pedido);
+                    case 3 -> cambiarEstadoPedido(pedido, mesa.getNumero());
+                    case 4 -> {
                         System.out.println(pedido);
-                        break;
+                        for (DetallePedido d : pedido.getDetalles()) {
+                            System.out.println("   • " + d);
+                        }
+                    }
+                    case 5 -> System.out.println("Saliendo de la edicion del pedido...");
+                    default -> JOptionPane.showMessageDialog(null, "Opcion invalida.", "Opcion Invalida", JOptionPane.WARNING_MESSAGE);
                 }
 
             } while (op != 5);
 
-        } catch (Exception e) {
-            System.out.println(e.getMessage());
+        } catch (MesaNoEncontradaException e) {
+            JOptionPane.showMessageDialog(null, e.getMessage(), "Mesa No Encontrada", JOptionPane.WARNING_MESSAGE);
+        } catch (PedidoNoEncontradoException e) {
+            JOptionPane.showMessageDialog(null, e.getMessage(), "Pedido No Encontrado", JOptionPane.WARNING_MESSAGE);
+        }
+    }
+
+    private void agregarPlatoAPedido(Pedido pedido) {
+        try {
+            System.out.print("Nombre del plato: ");
+            String nombre = sc.nextLine().trim();
+
+            Plato plato = buscarPlato(nombre);
+
+            if (!plato.isDisponibilidad()) {
+                throw new IllegalStateException("El plato " + plato.getNombre() + " no esta disponible en el menu.");
+            }
+
+            System.out.print("Cantidad: ");
+            int cantidad = leerEntero();
+
+            pedido.agregarPlato(plato, cantidad);
+            guardarPedidosEnArchivo();
+
+            JOptionPane.showMessageDialog(null, "Plato agregado al pedido.", "Exito", JOptionPane.INFORMATION_MESSAGE);
+            System.out.println("Plato agregado correctamente.");
+
+        } catch (PlatoNoEncontradoException e) {
+            JOptionPane.showMessageDialog(null, e.getMessage(), "Plato No Encontrado", JOptionPane.WARNING_MESSAGE);
+        } catch (IllegalStateException | IllegalArgumentException e) {
+            JOptionPane.showMessageDialog(null, e.getMessage(), "Error de Modificacion", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private void eliminarPlatoDePedido(Pedido pedido) {
+        try {
+            System.out.print("Nombre del plato a retirar: ");
+            String nombre = sc.nextLine().trim();
+
+            Plato plato = buscarPlato(nombre);
+
+            pedido.eliminarPlato(plato);
+            guardarPedidosEnArchivo();
+
+            JOptionPane.showMessageDialog(null, "Plato eliminado del pedido.", "Exito", JOptionPane.INFORMATION_MESSAGE);
+            System.out.println("Plato retirado correctamente.");
+
+        } catch (PlatoNoEncontradoException e) {
+            JOptionPane.showMessageDialog(null, e.getMessage(), "Plato No Encontrado", JOptionPane.WARNING_MESSAGE);
+        } catch (IllegalStateException | IllegalArgumentException e) {
+            JOptionPane.showMessageDialog(null, e.getMessage(), "Error de Modificacion", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private void cambiarEstadoPedido(Pedido pedido, int numeroMesa) {
+        try {
+            System.out.println("Estados disponibles:");
+            for (EstadoPedido e : EstadoPedido.values()) {
+                System.out.println("- " + e);
+            }
+
+            System.out.print("Ingrese nuevo estado: ");
+            String estadoStr = sc.nextLine().trim().toUpperCase();
+
+            EstadoPedido nuevoEstado = EstadoPedido.valueOf(estadoStr);
+
+            // Validacion de auditoria mediante PedidoVacioException si intenta avanzar a cocina sin items
+            if ((nuevoEstado == EstadoPedido.PREPARANDO || nuevoEstado == EstadoPedido.LISTO) && pedido.getDetalles().isEmpty()) {
+                throw new PedidoVacioException(numeroMesa);
+            }
+
+            pedido.validarTransicionEstado(nuevoEstado);
+            pedido.cambiarEstado(nuevoEstado);
+            guardarPedidosEnArchivo();
+
+            JOptionPane.showMessageDialog(null, "Estado actualizado a " + nuevoEstado, "Exito", JOptionPane.INFORMATION_MESSAGE);
+            System.out.println("Estado actualizado correctamente.");
+
+        } catch (PedidoVacioException e) {
+            JOptionPane.showMessageDialog(null, e.getMessage(), "Comanda Vacia", JOptionPane.ERROR_MESSAGE);
+        } catch (IllegalArgumentException e) {
+            JOptionPane.showMessageDialog(null, "El estado ingresado no es valido.", "Error de Formato", JOptionPane.ERROR_MESSAGE);
+        } catch (IllegalStateException e) {
+            JOptionPane.showMessageDialog(null, e.getMessage(), "Transicion Invalida", JOptionPane.ERROR_MESSAGE);
         }
     }
 
     // ---------------- OPCIÓN 3: MOSTRAR PEDIDOS ACTIVOS ----------------
     private void mostrarPedidosActivos() {
+        System.out.println("\n--- PEDIDOS ACTIVOS EN RESTAURANTE ---");
 
         boolean hayPedidos = false;
 
-        // Recorre todos los pedidos y filtra los activos
-        for (Pedido pedido : pedidos) {
-
-            if (pedido.getEstado() == EstadoPedido.PENDIENTE ||
-                pedido.getEstado() == EstadoPedido.PREPARANDO ||
-                pedido.getEstado() == EstadoPedido.LISTO ||
-                pedido.getEstado() == EstadoPedido.SERVIDO) {
-
+        for (Pedido p : pedidos) {
+            if (p.getEstado() != EstadoPedido.PAGADO && p.getEstado() != EstadoPedido.CANCELADO) {
                 hayPedidos = true;
-
-                System.out.println("\nPedido: " + pedido.getNumeroPedido());
-                System.out.println("Mesa: " + pedido.getMesa().getNumero());
-                System.out.println("Cliente: " +
-                        (pedido.getCliente() != null ? pedido.getCliente().getCedula() : "N/A"));
-
-                System.out.println("Total: $" + pedido.calcularTotalSinDescuento());
+                System.out.println("\n• Pedido: " + p.getNumeroPedido() +
+                                   " | Mesa: #" + p.getMesa().getNumero() +
+                                   " | Estado: " + p.getEstado() +
+                                   " | Total: $" + String.format("%.2f", p.calcularTotalSinDescuento()));
             }
         }
 
         if (!hayPedidos) {
-            System.out.println("No hay pedidos activos.");
+            JOptionPane.showMessageDialog(null, "No existen pedidos activos en este momento.", "Sin Pedidos", JOptionPane.INFORMATION_MESSAGE);
         }
     }
 
     // ---------------- OPCIÓN 4: BUSCAR PEDIDOS POR MESA ----------------
     private void mostrarPedidosPorMesa() {
+        try {
+            System.out.print("Numero de mesa: ");
+            int numeroMesa = leerEntero();
 
-        Mesa mesa = buscarMesa();
+            Mesa mesa = buscarMesa(numeroMesa);
+            Pedido pedido = buscarPedidoPorMesa(mesa);
 
-        if (mesa == null) {
-            System.out.println("Mesa no encontrada.");
-            return;
-        }
+            String resumen = "RESUMEN DEL PEDIDO " + pedido.getNumeroPedido() + ":\n\n" +
+                             "• Mesa: #" + mesa.getNumero() + "\n" +
+                             "• Estado: " + pedido.getEstado() + "\n" +
+                             "• Items: " + pedido.getDetalles().size() + "\n" +
+                             "• Total: $" + String.format("%.2f", pedido.calcularTotalSinDescuento());
 
-        boolean encontrado = false;
+            JOptionPane.showMessageDialog(null, resumen, "Detalle de Comanda", JOptionPane.INFORMATION_MESSAGE);
+            System.out.println(pedido);
 
-        for (Pedido pedido : pedidos) {
-
-            if (pedido.getMesa().equals(mesa)) {
-
-                encontrado = true;
-
-                System.out.println("\nPedido: " + pedido.getNumeroPedido());
-                System.out.println("Estado: " + pedido.getEstado());
-                System.out.println("Total: $" + pedido.calcularTotalSinDescuento());
-
-                if (pedido.getCliente() != null) {
-                    System.out.println("Cliente: " + pedido.getCliente().getCedula());
-                }
-            }
-        }
-
-        if (!encontrado) {
-            System.out.println("No hay pedidos para esa mesa.");
+        } catch (MesaNoEncontradaException e) {
+            JOptionPane.showMessageDialog(null, e.getMessage(), "Mesa No Encontrada", JOptionPane.WARNING_MESSAGE);
+        } catch (PedidoNoEncontradoException e) {
+            JOptionPane.showMessageDialog(null, e.getMessage(), "Pedido No Encontrado", JOptionPane.WARNING_MESSAGE);
         }
     }
 }

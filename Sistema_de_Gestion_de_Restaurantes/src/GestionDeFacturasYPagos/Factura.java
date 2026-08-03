@@ -1,62 +1,76 @@
 package GestionDeFacturasYPagos;
 
 import GestionDePedidos.Pedido;
+import java.io.Serializable;
 import java.time.LocalDateTime;
 import java.util.Objects;
 
-public class Factura {
+public class Factura implements Serializable {
 
-    // Atributo: identificador único de la factura
+    private static final long serialVersionUID = 1L;
+
+    // Identificador unico de la factura
     private String numeroFactura;
 
-    // Fecha y hora en la que se crea la factura
+    // Fecha y hora de emision de la factura
     private LocalDateTime fecha;
 
     // Pedido asociado a la factura
     private Pedido pedido;
 
-    // Suma total de los productos antes de descuentos
+    // Suma de los productos antes de aplicar descuentos
     private double subtotal;
 
-    // Monto total de descuento aplicado (en dinero)
+    // Monto de descuento aplicado en valor monetario
     private double descuentoAplicado;
 
-    // Total final a pagar después del descuento
+    // Total final a liquidar
     private double total;
 
     // Objeto que gestiona el pago de la factura
     private Pago pago;
 
-    // Constructor: inicializa fecha actual y crea un objeto Pago vacío
+    // Constructor base: inicializa fecha actual y el objeto Pago
     public Factura() {
         this.fecha = LocalDateTime.now();
         this.pago = new Pago();
+        this.subtotal = 0.0;
+        this.descuentoAplicado = 0.0;
+        this.total = 0.0;
     }
 
-    // Obtiene el número de factura
+    // Constructor completo con calculo automatico inicial
+    public Factura(String numeroFactura, Pedido pedido) {
+        this();
+        setNumeroFactura(numeroFactura);
+        setPedido(pedido);
+        cerrarFactura(0.0);
+    }
+
+    // Obtiene el numero de factura
     public String getNumeroFactura() {
         return numeroFactura;
     }
 
-    // Establece el número de factura con validación
+    // Establece el numero de factura con validacion
     public void setNumeroFactura(String numeroFactura) {
         if (numeroFactura == null || numeroFactura.trim().isEmpty()) {
-            throw new IllegalArgumentException("Numero de factura invalido.");
+            throw new IllegalArgumentException("El numero de factura no puede ser nulo o vacio.");
         }
         this.numeroFactura = numeroFactura.trim();
     }
 
-    // Obtiene la fecha de creación de la factura
+    // Obtiene la fecha de emision
     public LocalDateTime getFecha() {
         return fecha;
     }
 
-    // Obtiene el pedido asociado a la factura
+    // Obtiene el pedido asociado
     public Pedido getPedido() {
         return pedido;
     }
 
-    // Asigna un pedido a la factura con validación
+    // Asigna un pedido a la factura con validacion
     public void setPedido(Pedido pedido) {
         if (pedido == null) {
             throw new IllegalArgumentException("El pedido no puede ser nulo.");
@@ -64,85 +78,93 @@ public class Factura {
         this.pedido = pedido;
     }
 
-    // Obtiene el subtotal calculado
+    // Obtiene el subtotal
     public double getSubtotal() {
         return subtotal;
     }
 
-    // Obtiene el descuento aplicado en dinero
+    // Obtiene el descuento aplicado
     public double getDescuentoAplicado() {
         return descuentoAplicado;
     }
 
-    // Obtiene el total final de la factura
+    // Obtiene el total final
     public double getTotal() {
         return total;
     }
 
-    // Obtiene el objeto de pago asociado
+    // Obtiene el objeto de pago
     public Pago getPago() {
         return pago;
     }
 
-    // Calcula el subtotal usando el total del pedido sin descuentos
+    // Asigna un objeto de pago
+    public void setPago(Pago pago) {
+        if (pago == null) {
+            throw new IllegalArgumentException("El pago no puede ser nulo.");
+        }
+        this.pago = pago;
+    }
+
+    // Calcula el subtotal leyendo el total sin descuento del pedido
     public void calcularSubtotal() {
         if (pedido == null) {
-            throw new IllegalStateException("No hay pedido asociado.");
+            throw new IllegalStateException("No existe ningun pedido asociado a la factura.");
         }
         this.subtotal = pedido.calcularTotalSinDescuento();
     }
 
-    // Aplica un descuento en dinero (no porcentaje)
+    // Aplica un descuento monetario validando los limites
     public void aplicarDescuento(double descuentoDinero) {
-
-        // Validación: el descuento no puede ser negativo ni mayor al subtotal
-        if (descuentoDinero < 0 || descuentoDinero > subtotal) {
-            throw new IllegalArgumentException("Descuento invalido.");
+        if (descuentoDinero < 0) {
+            throw new IllegalArgumentException("El descuento no puede ser negativo.");
         }
-
+        if (descuentoDinero > subtotal) {
+            throw new IllegalArgumentException("El descuento no puede superar el subtotal de la factura.");
+        }
         this.descuentoAplicado = descuentoDinero;
     }
 
-    // Calcula el total final después de aplicar el descuento
+    // Calcula el total final restando el descuento al subtotal
     public void calcularTotalFinal() {
-        this.total = subtotal - descuentoAplicado;
+        this.total = this.subtotal - this.descuentoAplicado;
     }
 
-    // Método que ejecuta todo el proceso de cierre de factura
+    // Ejecuta la secuencia completa de cierre de valores de la factura
     public void cerrarFactura(double descuentoDinero) {
-        calcularSubtotal();          // obtiene subtotal desde el pedido
-        aplicarDescuento(descuentoDinero); // aplica descuento
-        calcularTotalFinal();       // calcula total final
+        calcularSubtotal();
+        aplicarDescuento(descuentoDinero);
+        calcularTotalFinal();
     }
 
-    // Verifica si la factura ya está completamente pagada
+    // Verifica si el pago registrado cubre el total de la factura
     public boolean estaPagada() {
         return pago != null && pago.esPagoCompleto(total);
     }
 
-    // Representación en texto de la factura
+    // Representacion en texto de la factura
     @Override
     public String toString() {
         return "Factura #" + numeroFactura +
-                ", Subtotal: " + subtotal +
-                ", Descuento: " + descuentoAplicado +
-                ", Total: " + total +
-                ", Pagada: " + estaPagada();
+               ", Subtotal: $" + String.format("%.2f", subtotal) +
+               ", Descuento: $" + String.format("%.2f", descuentoAplicado) +
+               ", Total: $" + String.format("%.2f", total) +
+               ", Pagada: " + (estaPagada() ? "Si" : "No");
     }
 
-    // Hash basado en el número de factura
+    // Genera el hash code basado en el numero de factura
     @Override
     public int hashCode() {
-        return Objects.hash(numeroFactura);
+        return Objects.hash(numeroFactura != null ? numeroFactura.toLowerCase() : 0);
     }
 
-    // Dos facturas son iguales si tienen el mismo número de factura
+    // Igualdad basada en el numero de factura ignorando mayusculas
     @Override
     public boolean equals(Object obj) {
         if (this == obj) return true;
-        if (!(obj instanceof Factura)) return false;
+        if (obj == null || getClass() != obj.getClass()) return false;
 
         Factura other = (Factura) obj;
-        return Objects.equals(numeroFactura, other.numeroFactura);
+        return numeroFactura != null && numeroFactura.equalsIgnoreCase(other.numeroFactura);
     }
 }

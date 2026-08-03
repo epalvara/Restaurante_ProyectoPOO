@@ -1,175 +1,140 @@
 package GestionDeReportes;
 
-import GestionDePedidos.Pedido;
-import GestionDePedidos.DetallePedido;
-import GestionDelMenu.Plato;
 import GestionDelMenu.CategoriaPlato;
+import GestionDelMenu.Plato;
+import GestionDePedidos.DetallePedido;
+import GestionDePedidos.Pedido;
 import java.time.LocalDateTime;
-import java.util.*;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 
 public class ReportePlatosMasVendidos {
 
-    // Fecha en la que se genera el reporte
+    // Fecha y hora de generacion del reporte
     private LocalDateTime fecha;
 
-    // Constructor: inicializa la fecha actual
+    // Constructor base
     public ReportePlatosMasVendidos() {
         this.fecha = LocalDateTime.now();
     }
 
-    // Devuelve la fecha de generación del reporte
+    // Obtiene la fecha de generacion
     public LocalDateTime getFechaGeneracion() {
         return fecha;
     }
 
-    // CÁLCULO GENERAL DE VENTAS
-    // Calcula cuántas unidades se han vendido de cada plato
+    // Calcula las unidades totales vendidas de cada plato
     public HashMap<Plato, Integer> calcularPlatosVendidos(List<Pedido> pedidos) {
-
-        // Mapa: Plato -> cantidad vendida
-        HashMap<Plato, Integer> mapa = new HashMap<>();
-
-        // Validación de entrada
         if (pedidos == null) {
-            throw new IllegalArgumentException("Lista de pedidos invalida.");
+            throw new IllegalArgumentException("La lista de pedidos no puede ser nula.");
         }
 
-        // Recorre todos los pedidos
-        for (Pedido p : pedidos) {
+        HashMap<Plato, Integer> mapa = new HashMap<>();
 
-            // Ignora pedidos nulos o sin detalles
+        for (Pedido p : pedidos) {
             if (p == null || p.getDetalles() == null) continue;
 
-            // Recorre los detalles de cada pedido
             for (DetallePedido d : p.getDetalles()) {
-
-                // Ignora datos incompletos
                 if (d == null || d.getPlato() == null) continue;
-
                 Plato plato = d.getPlato();
-
-                // Acumula la cantidad vendida del plato
-                mapa.put(plato,
-                        mapa.getOrDefault(plato, 0) + d.getCantidad());
+                mapa.put(plato, mapa.getOrDefault(plato, 0) + d.getCantidad());
             }
         }
 
         return mapa;
     }
 
-    // ORDENAMIENTO / RANKING
-    // Ordena los platos de mayor a menor ventas
+    // Retorna el listado completo de platos ordenados por unidades vendidas descendentemente
     public ArrayList<Map.Entry<Plato, Integer>> obtenerRanking(HashMap<Plato, Integer> mapa) {
+        if (mapa == null) {
+            throw new IllegalArgumentException("El mapa de platos no puede ser nulo.");
+        }
 
-        // Convierte el mapa a lista para poder ordenarlo
-        ArrayList<Map.Entry<Plato, Integer>> lista =
-                new ArrayList<>(mapa.entrySet());
-
-        // Orden descendente por cantidad vendida
-        lista.sort((a, b) -> b.getValue() - a.getValue());
-
+        ArrayList<Map.Entry<Plato, Integer>> lista = new ArrayList<>(mapa.entrySet());
+        lista.sort((a, b) -> b.getValue().compareTo(a.getValue()));
         return lista;
     }
 
-    // Obtiene solo el top N de platos más vendidos
-    public ArrayList<Map.Entry<Plato, Integer>> obtenerTopPlatos(
-            HashMap<Plato, Integer> mapa, int top) {
-
-        // Validación del parámetro
+    // Retorna unicamente las primeras N posiciones del ranking
+    public ArrayList<Map.Entry<Plato, Integer>> obtenerTopPlatos(HashMap<Plato, Integer> mapa, int top) {
         if (top <= 0) {
-            throw new IllegalArgumentException("Top invalido.");
+            throw new IllegalArgumentException("El parametro top debe ser mayor a cero.");
         }
 
-        // Obtiene ranking completo
         ArrayList<Map.Entry<Plato, Integer>> ranking = obtenerRanking(mapa);
+        int limite = Math.min(top, ranking.size());
 
-        // Ajusta el top si es mayor al tamaño de la lista
-        if (top > ranking.size()) {
-            top = ranking.size();
-        }
-
-        // Devuelve solo los primeros N elementos
-        return new ArrayList<>(ranking.subList(0, top));
+        return new ArrayList<>(ranking.subList(0, limite));
     }
 
-    // REPORTE GENERAL
-    // Genera un resumen simple del top de platos vendidos
+    // Genera el reporte general del top N de platos mas vendidos
     public String generarReporte(List<Pedido> pedidos, int top) {
-
-        // Calcula ventas totales
         HashMap<Plato, Integer> mapa = calcularPlatosVendidos(pedidos);
+        ArrayList<Map.Entry<Plato, Integer>> topLista = obtenerTopPlatos(mapa, top);
 
-        // Construye el texto del reporte
-        return "Top platos: " + obtenerTopPlatos(mapa, top)
-                + "\nFecha: " + fecha;
-    }
+        StringBuilder sb = new StringBuilder();
+        sb.append("===== TOP ").append(top).append(" PLATOS MAS VENDIDOS =====\n");
 
-    // REPORTE POR CATEGORÍA
-    // Genera un ranking filtrado por categoría de plato
-    public String generarReportePorCategoria(
-            List<Pedido> pedidos,
-            CategoriaPlato categoria,
-            int top) {
-
-        // Mapa para contar ventas solo de una categoría
-        Map<Plato, Integer> contador = new HashMap<>();
-
-        // Recorre pedidos
-        for (Pedido p : pedidos) {
-
-            if (p == null || p.getDetalles() == null) continue;
-
-            for (DetallePedido d : p.getDetalles()) {
-
-                if (d == null || d.getPlato() == null) continue;
-
-                Plato plato = d.getPlato();
-
-                // Filtra por categoría del plato
-                if (plato.getCategoria() != categoria) {
-                    continue;
-                }
-
-                // Acumula cantidad vendida
-                contador.put(plato,
-                        contador.getOrDefault(plato, 0) + d.getCantidad());
+        if (topLista.isEmpty()) {
+            sb.append("No hay registros de platos vendidos.\n");
+        } else {
+            int pos = 1;
+            for (Map.Entry<Plato, Integer> entry : topLista) {
+                sb.append(pos++).append(". ").append(entry.getKey().getNombre())
+                  .append(" - Unidades vendidas: ").append(entry.getValue()).append("\n");
             }
         }
 
-        // Convierte a lista para ordenar
-        List<Map.Entry<Plato, Integer>> lista =
-                new ArrayList<>(contador.entrySet());
+        DateTimeFormatter fmt = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+        sb.append("Fecha de emision: ").append(fecha.format(fmt));
 
-        // Ordena de mayor a menor ventas
-        lista.sort((a, b) -> b.getValue() - a.getValue());
+        return sb.toString();
+    }
+
+    // Genera el reporte filtrado segun una categoria especifica del menu
+    public String generarReportePorCategoria(List<Pedido> pedidos, CategoriaPlato categoria, int top) {
+        if (pedidos == null || categoria == null || top <= 0) {
+            throw new IllegalArgumentException("Parametros de consulta no validos.");
+        }
+
+        Map<Plato, Integer> contador = new HashMap<>();
+
+        for (Pedido p : pedidos) {
+            if (p == null || p.getDetalles() == null) continue;
+
+            for (DetallePedido d : p.getDetalles()) {
+                if (d == null || d.getPlato() == null) continue;
+                Plato plato = d.getPlato();
+
+                if (plato.getCategoria() == categoria) {
+                    contador.put(plato, contador.getOrDefault(plato, 0) + d.getCantidad());
+                }
+            }
+        }
+
+        List<Map.Entry<Plato, Integer>> lista = new ArrayList<>(contador.entrySet());
+        lista.sort((a, b) -> b.getValue().compareTo(a.getValue()));
 
         StringBuilder sb = new StringBuilder();
+        sb.append("===== TOP ").append(top).append(" PLATOS MAS VENDIDOS (").append(categoria).append(") =====\n");
 
-        // Encabezado del reporte
-        sb.append("\n=== TOP ").append(top)
-                .append(" PLATOS MAS VENDIDOS (")
-                .append(categoria)
-                .append(") ===\n");
+        int limite = Math.min(top, lista.size());
 
-        int i = 0;
-
-        // Imprime solo los primeros "top" resultados
-        for (Map.Entry<Plato, Integer> e : lista) {
-
-            if (i >= top) break;
-
-            sb.append(e.getKey().getNombre())
-                    .append(" - Vendidos: ")
-                    .append(e.getValue())
-                    .append("\n");
-
-            i++;
+        if (limite == 0) {
+            sb.append("No existen ventas registradas para la categoria ").append(categoria).append(".\n");
+        } else {
+            for (int i = 0; i < limite; i++) {
+                Map.Entry<Plato, Integer> entry = lista.get(i);
+                sb.append((i + 1)).append(". ").append(entry.getKey().getNombre())
+                  .append(" - Vendidos: ").append(entry.getValue()).append(" unidades\n");
+            }
         }
 
-        // Caso en que no haya ventas
-        if (i == 0) {
-            sb.append("No hay ventas en esta categoria.\n");
-        }
+        DateTimeFormatter fmt = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+        sb.append("Fecha de emision: ").append(fecha.format(fmt));
 
         return sb.toString();
     }

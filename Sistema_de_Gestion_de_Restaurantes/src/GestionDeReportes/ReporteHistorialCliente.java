@@ -1,43 +1,37 @@
 package GestionDeReportes;
 
+import GestionDeClientes.Cliente;
 import GestionDeFacturasYPagos.Factura;
 import GestionDePedidos.Pedido;
-import GestionDeClientes.Cliente;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Objects;
 
 public class ReporteHistorialCliente {
 
-    // Fecha en la que se genera el reporte
+    // Fecha y hora de generacion del reporte
     private LocalDateTime fecha;
 
-    // Constructor: inicializa la fecha con el momento actual
+    // Constructor base
     public ReporteHistorialCliente() {
         this.fecha = LocalDateTime.now();
     }
 
-    // Permite obtener la fecha del reporte
+    // Obtiene la fecha de generacion
     public LocalDateTime getFecha() {
         return fecha;
     }
 
-    // HISTORIAL INDIVIDUAL DE CLIENTE
-    // Devuelve todos los pedidos realizados por un cliente específico
-    public ArrayList<Pedido> obtenerHistorialCliente(ArrayList<Pedido> pedidos,
-                                                      Cliente cliente) {
-
-        // Validación de entrada
+    // Filtra y devuelve la lista de pedidos realizados por un cliente especifico
+    public ArrayList<Pedido> obtenerHistorialCliente(ArrayList<Pedido> pedidos, Cliente cliente) {
         if (pedidos == null || cliente == null) {
-            throw new IllegalArgumentException("Datos inválidos.");
+            throw new IllegalArgumentException("La lista de pedidos y el cliente no pueden ser nulos.");
         }
 
-        // Lista donde se guardan los pedidos del cliente
         ArrayList<Pedido> resultado = new ArrayList<>();
 
-        // Filtra pedidos que pertenezcan al cliente indicado
         for (Pedido p : pedidos) {
-
             if (p != null && cliente.equals(p.getCliente())) {
                 resultado.add(p);
             }
@@ -46,47 +40,47 @@ public class ReporteHistorialCliente {
         return resultado;
     }
 
-    // Devuelve el historial como texto (usado para impresión rápida)
+    // Retorna la representacion textual del historial filtrado
     public String filtrarPedidos(ArrayList<Pedido> pedidos, Cliente cliente) {
-        return obtenerHistorialCliente(pedidos, cliente).toString();
-    }
-
-    // REPORTE GENERAL DEL SISTEMA
-    // Genera un resumen global de clientes y consumo del restaurante
-    public String generarReporteGeneral(ArrayList<Pedido> pedidos,
-                                       ArrayList<Factura> facturas) {
-
-        // Validación de listas
-        if (pedidos == null || facturas == null) {
-            throw new IllegalArgumentException("Listas inválidas.");
+        ArrayList<Pedido> historial = obtenerHistorialCliente(pedidos, cliente);
+        if (historial.isEmpty()) {
+            return "El cliente no registra pedidos en el sistema.";
         }
 
-        // 1. Cantidad de clientes únicos que realizaron pedidos
-        long clientesAtendidos = pedidos.stream()
-                .map(Pedido::getCliente)     // obtiene el cliente de cada pedido
-                .filter(Objects::nonNull)    // elimina valores nulos
-                .distinct()                  // elimina clientes repetidos
-                .count();                    // cuenta clientes únicos
+        StringBuilder sb = new StringBuilder();
+        sb.append("Historial de ").append(cliente.getNombre()).append(" (").append(cliente.getCedula()).append("):\n");
+        for (Pedido p : historial) {
+            sb.append(" • ").append(p.toString()).append("\n");
+        }
+        return sb.toString();
+    }
 
-        // 2. Consumo total del restaurante (suma de todas las facturas)
+    // Genera un resumen global de atencion a clientes y facturacion acumulada
+    public String generarReporteGeneral(ArrayList<Pedido> pedidos, ArrayList<Factura> facturas) {
+        if (pedidos == null || facturas == null) {
+            throw new IllegalArgumentException("Las listas de pedidos y facturas no pueden ser nulas.");
+        }
+
+        long clientesAtendidos = pedidos.stream()
+                .map(Pedido::getCliente)
+                .filter(Objects::nonNull)
+                .distinct()
+                .count();
+
         double consumoTotal = facturas.stream()
                 .mapToDouble(Factura::getTotal)
                 .sum();
 
-        // 3. Promedio de consumo por factura
-        double promedio = facturas.isEmpty()
-                ? 0
-                : consumoTotal / facturas.size();
+        double promedio = facturas.isEmpty() ? 0.0 : consumoTotal / facturas.size();
 
-        // Construcción del reporte en texto
         StringBuilder sb = new StringBuilder();
+        sb.append("===== METRICAS GENERALES DE CLIENTES =====\n");
+        sb.append("Clientes unicos atendidos: ").append(clientesAtendidos).append("\n");
+        sb.append("Consumo total facturado: $").append(String.format("%.2f", consumoTotal)).append("\n");
+        sb.append("Consumo promedio por factura: $").append(String.format("%.2f", promedio)).append("\n");
 
-        sb.append("Clientes que comieron: ").append(clientesAtendidos).append("\n");
-        sb.append("Consumo total: ").append(consumoTotal).append("\n");
-        sb.append("Consumo promedio: ").append(promedio).append("\n");
-
-        // Fecha del reporte (solo día)
-        sb.append("Fecha: ").append(fecha.toLocalDate()).append("\n");
+        DateTimeFormatter fmt = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+        sb.append("Fecha de emision: ").append(fecha.format(fmt));
 
         return sb.toString();
     }

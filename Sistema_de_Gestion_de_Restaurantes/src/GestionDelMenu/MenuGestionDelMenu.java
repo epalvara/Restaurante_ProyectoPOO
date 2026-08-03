@@ -1,9 +1,20 @@
 package GestionDelMenu;
 
+import java.io.IOException;
+import java.io.InvalidClassException;
+import java.io.ObjectInputStream;
+import java.io.ObjectOutputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Scanner;
+import javax.swing.JOptionPane;
 
 public class MenuGestionDelMenu {
+    
+    // Manejo de la ruta con java.nio.file.Path
+    private final Path carpeta = Path.of("datos");
+    private final Path archivo = carpeta.resolve("menu.dat");
 
     // Lista donde se almacenan todos los platos del sistema
     private ArrayList<Plato> platos;
@@ -15,8 +26,92 @@ public class MenuGestionDelMenu {
     public MenuGestionDelMenu(ArrayList<Plato> platos) {
         this.platos = platos;
         this.sc = new Scanner(System.in);
+        
+        cargarMenuDesdeArchivo();
+    }
+    
+    // ---------------- PERSISTENCIA CON JAVA.NIO.FILE ----------------
+
+    @SuppressWarnings("unchecked")
+    private void cargarMenuDesdeArchivo() {
+        if (!Files.exists(archivo)) {
+            System.out.println("El archivo " + archivo + " todavia no existe. Se iniciara una lista vacia.");
+            return;
+        }
+
+        try (ObjectInputStream entrada = new ObjectInputStream(Files.newInputStream(archivo))) {
+            ArrayList<Plato> cargados = (ArrayList<Plato>) entrada.readObject();
+            this.platos.clear();
+            this.platos.addAll(cargados);
+            System.out.println("Menu cargado correctamente desde " + archivo.toAbsolutePath());
+        } catch (InvalidClassException e) {
+            JOptionPane.showMessageDialog(null, "La version de la clase no es compatible: " + e.getMessage(), "Error de Version", JOptionPane.ERROR_MESSAGE);
+        } catch (ClassNotFoundException e) {
+            JOptionPane.showMessageDialog(null, "No se encontro la clase: " + e.getMessage(), "Error de Clase", JOptionPane.ERROR_MESSAGE);
+        } catch (IOException e) {
+            JOptionPane.showMessageDialog(null, "Error al leer el archivo: " + e.getMessage(), "Error I/O", JOptionPane.ERROR_MESSAGE);
+        }
     }
 
+    private void guardarMenuEnArchivo() {
+        try {
+            Files.createDirectories(carpeta);
+
+            try (ObjectOutputStream salida = new ObjectOutputStream(Files.newOutputStream(archivo))) {
+                salida.writeObject(platos);
+                System.out.println("Menu guardado correctamente en " + archivo);
+            }
+        } catch (IOException e) {
+            JOptionPane.showMessageDialog(null, "Error al guardar el archivo: " + e.getMessage(), "Error I/O", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    // ---------------- MÉTODOS AUXILIARES DE BÚSQUEDA Y LECTURA ----------------
+
+    // Busca un plato por su nombre (dispara excepción personalizada si no existe)
+    private Plato buscarPlato(String nombre) throws PlatoNoEncontradoException {
+        for (Plato plato : platos) {
+            if (plato.getNombre().equalsIgnoreCase(nombre.trim())) {
+                return plato;
+            }
+        }
+        throw new PlatoNoEncontradoException("No existe ningun plato registrado con el nombre: " + nombre);
+    }
+
+    // Comprueba si un plato ya existe para evitar duplicados
+    private boolean platoExiste(String nombre) {
+        for (Plato plato : platos) {
+            if (plato.getNombre().equalsIgnoreCase(nombre.trim())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // Lee números enteros de forma segura
+    private int leerEntero() {
+        while (true) {
+            try {
+                return Integer.parseInt(sc.nextLine().trim());
+            } catch (NumberFormatException e) {
+                JOptionPane.showMessageDialog(null, "Debe ingresar un numero entero valido.", "Error de Formato", JOptionPane.ERROR_MESSAGE);
+                System.out.print("Vuelva a ingresar el numero: ");
+            }
+        }
+    }
+
+    // Lee números decimales de forma segura
+    private double leerDouble() {
+        while (true) {
+            try {
+                return Double.parseDouble(sc.nextLine().trim());
+            } catch (NumberFormatException e) {
+                JOptionPane.showMessageDialog(null, "Debe ingresar un numero decimal valido.", "Error de Formato", JOptionPane.ERROR_MESSAGE);
+                System.out.print("Vuelva a ingresar el precio: ");
+            }
+        }
+    }
+    
     // Método principal del menú de gestión del menú (CRUD de platos)
     public void iniciarMenu() {
 
@@ -35,65 +130,21 @@ public class MenuGestionDelMenu {
             opcion = leerEntero();
 
             switch (opcion) {
-
                 case 1 -> registrarPlato();
                 case 2 -> mostrarPlatos();
                 case 3 -> buscarPlato();
                 case 4 -> modificarPlato();
                 case 5 -> System.out.println("Regresando...");
-                default -> System.out.println("Opcion invalida.");
+                default -> JOptionPane.showMessageDialog(null, "Opcion no valida. Ingrese un numero entre 1 y 5.", "Opcion Invalida", JOptionPane.WARNING_MESSAGE);
             }
 
         } while (opcion != 5);
     }
 
-    // Busca un plato por su nombre (ignora mayúsculas/minúsculas)
-    private Plato buscarPorNombre(String nombre) {
-
-        for (Plato plato : platos) {
-            if (plato.getNombre().equalsIgnoreCase(nombre)) {
-                return plato;
-            }
-        }
-
-        return null;
-    }
-
-    // Lee un número entero desde consola con validación
-    private int leerEntero() {
-
-        while (true) {
-
-            try {
-                return Integer.parseInt(sc.nextLine());
-            } catch (NumberFormatException e) {
-                System.out.print("Ingrese un numero valido: ");
-            }
-
-        }
-    }
-
-    // Lee un número decimal con validación
-    private double leerDouble() {
-
-        while (true) {
-
-            try {
-                return Double.parseDouble(sc.nextLine());
-            } catch (NumberFormatException e) {
-                System.out.print("Ingrese un numero valido: ");
-            }
-
-        }
-    }
-
-    // Registrar un nuevo plato en el sistema
+    // ---------------- OPCIÓN 1: REGISTRAR PLATO ----------------
     private void registrarPlato() {
-
         try {
-
-            // Selección del tipo de plato (herencia)
-            System.out.println("\nTipo de plato");
+            System.out.println("\nTipo de plato:");
             System.out.println("1. Entrada");
             System.out.println("2. Plato fuerte");
             System.out.println("3. Postre");
@@ -102,100 +153,91 @@ public class MenuGestionDelMenu {
 
             int tipo = leerEntero();
 
-            Plato plato;
-
-            // Se crea el objeto según el tipo seleccionado
-            switch (tipo) {
-                case 1 -> plato = new Entrada();
-                case 2 -> plato = new PlatoFuerte();
-                case 3 -> plato = new Postre();
-                case 4 -> plato = new Bebida();
-                default -> {
-                    System.out.println("Tipo invalido.");
-                    return;
-                }
+            if (tipo < 1 || tipo > 4) {
+                throw new IllegalArgumentException("Tipo de plato invalido.");
             }
 
-            // Nombre del plato
             System.out.print("Nombre del plato: ");
-            String nombre = sc.nextLine();
+            String nombre = sc.nextLine().trim();
 
-            // Evita duplicados por nombre
-            if (buscarPorNombre(nombre) != null) {
-                System.out.println("Ya existe un plato con ese nombre.");
-                return;
+            if (platoExiste(nombre)) {
+                throw new IllegalArgumentException("Ya existe un plato registrado con ese nombre.");
             }
 
-            plato.setNombre(nombre);
-
-            // Precio del plato
             System.out.print("Precio: ");
-            plato.setPrecio(leerDouble());
+            double precio = leerDouble();
 
-            // Disponibilidad del plato
             System.out.print("Disponible (true/false): ");
-            plato.setDisponibilidad(Boolean.parseBoolean(sc.nextLine()));
+            boolean disponible = Boolean.parseBoolean(sc.nextLine().trim());
 
-            // Se agrega a la lista global de platos
-            platos.add(plato);
+            // Instanciación directa según el tipo seleccionado
+            Plato nuevoPlato = switch (tipo) {
+                case 1 -> new Entrada(nombre, precio, disponible);
+                case 2 -> new PlatoFuerte(nombre, precio, disponible);
+                case 3 -> new Postre(nombre, precio, disponible);
+                case 4 -> new Bebida(nombre, precio, disponible);
+                default -> throw new IllegalArgumentException("Tipo invalido.");
+            };
 
+            platos.add(nuevoPlato);
+            guardarMenuEnArchivo();
+
+            JOptionPane.showMessageDialog(null, "Plato registrado y persistido exitosamente.", "Exito", JOptionPane.INFORMATION_MESSAGE);
             System.out.println("Plato registrado correctamente.");
 
-        } catch (Exception e) {
-            System.out.println(e.getMessage());
+        } catch (IllegalArgumentException e) {
+            JOptionPane.showMessageDialog(null, e.getMessage(), "Error de Validacion", JOptionPane.ERROR_MESSAGE);
         }
     }
 
-    // Muestra todos los platos registrados
+    // ---------------- OPCIÓN 2: MOSTRAR PLATOS ----------------
     private void mostrarPlatos() {
+        System.out.println("\n--- LISTA DE PLATOS DEL MENU ---");
 
         if (platos.isEmpty()) {
-            System.out.println("No existen platos registrados.");
+            JOptionPane.showMessageDialog(null, "No hay platos registrados en la base de datos.", "Lista Vacia", JOptionPane.INFORMATION_MESSAGE);
             return;
         }
-
-        System.out.println();
 
         for (Plato plato : platos) {
             System.out.println(plato);
         }
     }
 
-    // Busca y muestra un plato específico por nombre
+    // ---------------- OPCIÓN 3: BUSCAR PLATO ----------------
     private void buscarPlato() {
+        try {
+            System.out.print("Nombre del plato a buscar: ");
+            String nombre = sc.nextLine().trim();
 
-        System.out.print("Nombre del plato: ");
-        String nombre = sc.nextLine();
+            Plato plato = buscarPlato(nombre);
 
-        Plato plato = buscarPorNombre(nombre);
+            String reporte = "PLATO ENCONTRADO:\n\n" +
+                             "• Nombre: " + plato.getNombre() + "\n" +
+                             "• Categoria: " + plato.getCategoria() + "\n" +
+                             "• Precio: $" + plato.getPrecio() + "\n" +
+                             "• Disponible: " + (plato.isDisponibilidad() ? "Si" : "No");
 
-        if (plato == null) {
-            System.out.println("Plato no encontrado.");
-        } else {
-            System.out.println(plato);
+            JOptionPane.showMessageDialog(null, reporte, "Detalle del Plato", JOptionPane.INFORMATION_MESSAGE);
+            System.out.println("Plato encontrado:\n" + plato);
+
+        } catch (PlatoNoEncontradoException e) {
+            JOptionPane.showMessageDialog(null, e.getMessage(), "Busqueda Sin Resultados", JOptionPane.WARNING_MESSAGE);
         }
     }
 
-    // Permite modificar o eliminar un plato existente
+    // ---------------- OPCIÓN 4: MODIFICAR / ELIMINAR PLATO ----------------
     private void modificarPlato() {
-
         try {
+            System.out.print("Nombre del plato a modificar: ");
+            String nombre = sc.nextLine().trim();
 
-            System.out.print("Nombre del plato: ");
-            String nombre = sc.nextLine();
-
-            Plato plato = buscarPorNombre(nombre);
-
-            if (plato == null) {
-                System.out.println("Plato no encontrado.");
-                return;
-            }
+            Plato plato = buscarPlato(nombre);
 
             int op;
 
             do {
-                // Submenú de modificación
-                System.out.println("\n===== MODIFICAR PLATO =====");
+                System.out.println("\n===== MODIFICAR PLATO: " + plato.getNombre() + " =====");
                 System.out.println("1. Cambiar nombre");
                 System.out.println("2. Cambiar precio");
                 System.out.println("3. Cambiar disponibilidad");
@@ -206,46 +248,52 @@ public class MenuGestionDelMenu {
                 op = leerEntero();
 
                 switch (op) {
-
                     case 1 -> {
                         System.out.print("Nuevo nombre: ");
-                        String nuevoNombre = sc.nextLine();
+                        String nuevoNombre = sc.nextLine().trim();
 
-                        if (buscarPorNombre(nuevoNombre) != null) {
-                            System.out.println("Ya existe un plato con ese nombre.");
+                        if (!nuevoNombre.equalsIgnoreCase(plato.getNombre()) && platoExiste(nuevoNombre)) {
+                            JOptionPane.showMessageDialog(null, "Ya existe otro plato con ese nombre.", "Error de Validacion", JOptionPane.ERROR_MESSAGE);
                         } else {
                             plato.setNombre(nuevoNombre);
-                            System.out.println("Nombre actualizado.");
+                            guardarMenuEnArchivo();
+                            JOptionPane.showMessageDialog(null, "Nombre actualizado correctamente.", "Exito", JOptionPane.INFORMATION_MESSAGE);
                         }
                     }
 
                     case 2 -> {
                         System.out.print("Nuevo precio: ");
                         plato.setPrecio(leerDouble());
-                        System.out.println("Precio actualizado.");
+                        guardarMenuEnArchivo();
+                        JOptionPane.showMessageDialog(null, "Precio actualizado correctamente.", "Exito", JOptionPane.INFORMATION_MESSAGE);
                     }
 
                     case 3 -> {
-                        System.out.print("Nuevo estado (true/false): ");
-                        plato.setDisponibilidad(Boolean.parseBoolean(sc.nextLine()));
-                        System.out.println("Disponibilidad actualizada.");
+                        System.out.print("Nuevo estado de disponibilidad (true/false): ");
+                        plato.setDisponibilidad(Boolean.parseBoolean(sc.nextLine().trim()));
+                        guardarMenuEnArchivo();
+                        JOptionPane.showMessageDialog(null, "Disponibilidad actualizada correctamente.", "Exito", JOptionPane.INFORMATION_MESSAGE);
                     }
 
                     case 4 -> {
                         platos.remove(plato);
+                        guardarMenuEnArchivo();
+                        JOptionPane.showMessageDialog(null, "Plato eliminado correctamente.", "Exito", JOptionPane.INFORMATION_MESSAGE);
                         System.out.println("Plato eliminado.");
                         op = 5;
                     }
 
-                    case 5 -> System.out.println("Saliendo...");
+                    case 5 -> System.out.println("Saliendo del submenus...");
 
-                    default -> System.out.println("Opción inválida.");
+                    default -> JOptionPane.showMessageDialog(null, "Opcion no valida.", "Opcion Invalida", JOptionPane.WARNING_MESSAGE);
                 }
 
             } while (op != 5);
 
-        } catch (Exception e) {
-            System.out.println(e.getMessage());
+        } catch (PlatoNoEncontradoException e) {
+            JOptionPane.showMessageDialog(null, e.getMessage(), "Plato No Encontrado", JOptionPane.WARNING_MESSAGE);
+        } catch (IllegalArgumentException e) {
+            JOptionPane.showMessageDialog(null, e.getMessage(), "Error de Operacion", JOptionPane.ERROR_MESSAGE);
         }
     }
 }

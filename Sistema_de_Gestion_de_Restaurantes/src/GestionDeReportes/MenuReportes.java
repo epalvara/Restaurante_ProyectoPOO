@@ -1,11 +1,12 @@
 package GestionDeReportes;
 
 import GestionDeFacturasYPagos.Factura;
-import GestionDePedidos.Pedido;
 import GestionDePedidos.DetallePedido;
+import GestionDePedidos.Pedido;
 import GestionDelMenu.CategoriaPlato;
 import java.util.ArrayList;
 import java.util.Scanner;
+import javax.swing.JOptionPane;
 
 public class MenuReportes {
 
@@ -17,14 +18,14 @@ public class MenuReportes {
     private ArrayList<Pedido> pedidos;
     private ArrayList<DetallePedido> detalles;
 
-    // Objetos de reportes especializados (cada uno genera un tipo de informe)
+    // Objetos de reportes especializados
     private ReporteVentas reporteVentas;
     private ReportePlatosMasVendidos reportePlatos;
     private ReporteMesasMasUtilizadas reporteMesas;
     private ReporteConsumoPorMesa reporteConsumo;
     private ReporteHistorialCliente reporteHistorial;
 
-    // Constructor: recibe las listas globales del sistema y crea los reportes
+    // Constructor: recibe las listas globales del sistema e inicializa los generadores
     public MenuReportes(ArrayList<Factura> facturas,
                         ArrayList<Pedido> pedidos,
                         ArrayList<DetallePedido> detalles) {
@@ -34,22 +35,20 @@ public class MenuReportes {
         this.pedidos = pedidos;
         this.detalles = detalles;
 
-        // Inicialización de los generadores de reportes
-        reporteVentas = new ReporteVentas();
-        reportePlatos = new ReportePlatosMasVendidos();
-        reporteMesas = new ReporteMesasMasUtilizadas();
-        reporteConsumo = new ReporteConsumoPorMesa();
-        reporteHistorial = new ReporteHistorialCliente();
+        // Inicializacion de generadores de reportes
+        this.reporteVentas = new ReporteVentas();
+        this.reportePlatos = new ReportePlatosMasVendidos();
+        this.reporteMesas = new ReporteMesasMasUtilizadas();
+        this.reporteConsumo = new ReporteConsumoPorMesa();
+        this.reporteHistorial = new ReporteHistorialCliente();
     }
 
-    // Menú principal de reportes
+    // Menú principal de gestión de reportes
     public void iniciarMenu() {
 
         int opcion;
 
         do {
-
-            // Menú de opciones disponibles
             System.out.println("\n========== REPORTES ==========");
             System.out.println("1. Reporte de ventas");
             System.out.println("2. Reporte de platos mas vendidos");
@@ -62,61 +61,53 @@ public class MenuReportes {
             opcion = leerEntero();
 
             switch (opcion) {
-
                 case 1 -> generarReporteVentas();
                 case 2 -> generarReportePlatosMasVendidos();
                 case 3 -> generarReporteMesasMasUtilizadas();
                 case 4 -> generarReporteConsumoPorMesa();
                 case 5 -> generarReporteHistorialCliente();
                 case 6 -> System.out.println("Regresando al menu principal...");
-                default -> System.out.println("Opcion invalida.");
+                default -> JOptionPane.showMessageDialog(null, "Opcion invalida. Ingrese un numero entre 1 y 6.", "Opcion Invalida", JOptionPane.WARNING_MESSAGE);
             }
 
         } while (opcion != 6);
     }
 
-    // Lee enteros de forma segura evitando errores de formato
+    // Lee enteros de forma segura desde consola evitando errores de formato
     private int leerEntero() {
-
         while (true) {
-
             try {
-                return Integer.parseInt(sc.nextLine());
+                return Integer.parseInt(sc.nextLine().trim());
             } catch (NumberFormatException e) {
-                System.out.print("Ingrese un numero valido: ");
+                JOptionPane.showMessageDialog(null, "Debe ingresar un numero entero valido.", "Error de Formato", JOptionPane.ERROR_MESSAGE);
+                System.out.print("Vuelva a ingresar el numero: ");
             }
-
         }
     }
 
-    // ---------------- OPCIÓN 1 ----------------
-    // Genera el reporte general de ventas basado en facturas
+    // ---------------- OPCION 1: REPORTE DE VENTAS ----------------
     private void generarReporteVentas() {
-
         try {
-            System.out.println();
-            System.out.println(reporteVentas.generarResumenVentas(facturas));
-
+            String reporte = reporteVentas.generarResumenVentas(facturas);
+            System.out.println("\n" + reporte);
+            JOptionPane.showMessageDialog(null, reporte, "Reporte de Ventas", JOptionPane.INFORMATION_MESSAGE);
         } catch (Exception e) {
-            System.out.println(e.getMessage());
+            JOptionPane.showMessageDialog(null, "Error al generar el reporte de ventas: " + e.getMessage(), "Error de Reporte", JOptionPane.ERROR_MESSAGE);
         }
     }
 
-    // ---------------- OPCIÓN 2 ----------------
-    // Reporte de platos más vendidos filtrado por categoría
+    // ---------------- OPCION 2: PLATOS MÁS VENDIDOS ----------------
     private void generarReportePlatosMasVendidos() {
-
         try {
-
             System.out.println("\nSeleccione categoria:");
             System.out.println("1. Entrada");
             System.out.println("2. Plato fuerte");
             System.out.println("3. Postre");
             System.out.println("4. Bebida");
+            System.out.print("Seleccione: ");
 
-            int op = Integer.parseInt(sc.nextLine());
+            int op = leerEntero();
 
-            // Conversión de opción numérica a enum de categoría
             CategoriaPlato categoria = switch (op) {
                 case 1 -> CategoriaPlato.ENTRADA;
                 case 2 -> CategoriaPlato.PLATO_FUERTE;
@@ -126,85 +117,67 @@ public class MenuReportes {
             };
 
             if (categoria == null) {
-                System.out.println("Categoria invalida.");
-                return;
+                throw new IllegalArgumentException("La categoria seleccionada no es valida.");
             }
 
             System.out.print("Top cuantos desea ver (max 10): ");
-            int top = Integer.parseInt(sc.nextLine());
+            int top = leerEntero();
 
-            // Limita el rango del top para evitar valores excesivos
             if (top > 10) top = 10;
             if (top <= 0) {
-                System.out.println("Top invalido.");
-                return;
+                throw new IllegalArgumentException("El valor del top debe ser mayor a cero.");
             }
 
-            System.out.println();
+            String reporte = reportePlatos.generarReportePorCategoria(pedidos, categoria, top);
+            System.out.println("\n" + reporte);
+            JOptionPane.showMessageDialog(null, reporte, "Platos Mas Vendidos", JOptionPane.INFORMATION_MESSAGE);
 
-            // Genera el reporte de platos más vendidos
-            System.out.println(
-                    reportePlatos.generarReportePorCategoria(pedidos, categoria, top)
-            );
-
+        } catch (IllegalArgumentException e) {
+            JOptionPane.showMessageDialog(null, e.getMessage(), "Error en Parametros", JOptionPane.WARNING_MESSAGE);
         } catch (Exception e) {
-            System.out.println(e.getMessage());
+            JOptionPane.showMessageDialog(null, "Error al generar el reporte de platos: " + e.getMessage(), "Error de Reporte", JOptionPane.ERROR_MESSAGE);
         }
     }
 
-    // ---------------- OPCIÓN 3 ----------------
-    // Reporte de mesas más utilizadas en base a los pedidos
+    // ---------------- OPCION 3: MESAS MÁS UTILIZADAS ----------------
     private void generarReporteMesasMasUtilizadas() {
-
         try {
-            System.out.println();
-            System.out.println(reporteMesas.generarReporte(pedidos));
-
+            String reporte = reporteMesas.generarReporte(pedidos);
+            System.out.println("\n" + reporte);
+            JOptionPane.showMessageDialog(null, reporte, "Mesas Mas Utilizadas", JOptionPane.INFORMATION_MESSAGE);
         } catch (Exception e) {
-            System.out.println(e.getMessage());
+            JOptionPane.showMessageDialog(null, "Error al generar el reporte de mesas: " + e.getMessage(), "Error de Reporte", JOptionPane.ERROR_MESSAGE);
         }
     }
 
-    // Reporte de consumo por mesa basado en facturas
+    // ---------------- OPCION 4: CONSUMO POR MESA ----------------
     private void generarReporteConsumoPorMesa() {
-
         try {
-            System.out.println();
-            System.out.println(reporteConsumo.generarReporte(facturas));
-
+            String reporte = reporteConsumo.generarReporte(facturas);
+            System.out.println("\n" + reporte);
+            JOptionPane.showMessageDialog(null, reporte, "Consumo por Mesa", JOptionPane.INFORMATION_MESSAGE);
         } catch (Exception e) {
-            System.out.println(e.getMessage());
+            JOptionPane.showMessageDialog(null, "Error al generar el reporte de consumo por mesa: " + e.getMessage(), "Error de Reporte", JOptionPane.ERROR_MESSAGE);
         }
     }
 
-    // ---------------- OPCIÓN 4 ----------------
-    // Reporte manual del historial de consumo por cliente (cálculo directo)
+    // ---------------- OPCION 5: HISTORIAL DE CLIENTE ----------------
     private void generarReporteHistorialCliente() {
-
         try {
-
-            // Validación de datos disponibles
             if (facturas == null || facturas.isEmpty()) {
-                System.out.println("No hay datos de facturas.");
-                return;
+                throw new IllegalStateException("No hay datos de facturas registrados en el sistema.");
             }
 
             int totalPersonas = 0;
             double totalConsumo = 0;
             int facturasValidas = 0;
 
-            // Recorrido de todas las facturas para acumular datos
             for (Factura f : facturas) {
+                if (f == null || f.getPedido() == null || f.getPedido().getMesa() == null) continue;
 
-                if (f == null) continue;
-
-                // Subtotal de la factura (sin descuentos)
                 double subtotal = f.getSubtotal();
-
-                // Personas atendidas en la mesa asociada a la factura
                 int personas = f.getPedido().getMesa().getPersonasOcupando();
 
-                // Se ignoran registros inválidos
                 if (personas <= 0) continue;
 
                 totalConsumo += subtotal;
@@ -212,23 +185,25 @@ public class MenuReportes {
                 facturasValidas++;
             }
 
-            // Validación final antes de calcular promedios
             if (facturasValidas == 0 || totalPersonas == 0) {
-                System.out.println("No hay datos suficientes para el reporte.");
-                return;
+                throw new IllegalStateException("No hay datos suficientes para calcular el promedio de consumo.");
             }
 
-            // Cálculo del consumo promedio por persona
             double consumoPromedioPorPersona = totalConsumo / totalPersonas;
 
-            // Impresión del reporte final
-            System.out.println("Facturas analizadas: " + facturasValidas);
-            System.out.println("Personas atendidas: " + totalPersonas);
-            System.out.println("Consumo total (subtotal): " + totalConsumo);
-            System.out.println("Consumo promedio por persona: " + consumoPromedioPorPersona);
+            String resumen = "HISTORIAL Y PROMEDIO DE CONSUMO GENERAL:\n\n" +
+                             "• Facturas analizadas: " + facturasValidas + "\n" +
+                             "• Personas atendidas: " + totalPersonas + "\n" +
+                             "• Consumo total (subtotal): $" + String.format("%.2f", totalConsumo) + "\n" +
+                             "• Consumo promedio por persona: $" + String.format("%.2f", consumoPromedioPorPersona);
 
+            System.out.println("\n" + resumen);
+            JOptionPane.showMessageDialog(null, resumen, "Historial de Consumo", JOptionPane.INFORMATION_MESSAGE);
+
+        } catch (IllegalStateException e) {
+            JOptionPane.showMessageDialog(null, e.getMessage(), "Datos Insuficientes", JOptionPane.WARNING_MESSAGE);
         } catch (Exception e) {
-            System.out.println(e.getMessage());
+            JOptionPane.showMessageDialog(null, "Error al generar historial: " + e.getMessage(), "Error de Reporte", JOptionPane.ERROR_MESSAGE);
         }
     }
 }

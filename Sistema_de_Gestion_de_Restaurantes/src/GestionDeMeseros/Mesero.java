@@ -1,14 +1,15 @@
 package GestionDeMeseros;
 
 import java.util.ArrayList;
-import java.util.Objects;
 import GestionDeMesasYReservas.Mesa;
 import GestionDeClientes.Persona;
 
 public class Mesero extends Persona {
+    
+    private static final long serialVersionUID = 1L;
 
     // Historial de mesas que el mesero ha atendido en el tiempo
-    private ArrayList<Mesa> historialMesas = new ArrayList<>();
+    private ArrayList<Mesa> historialMesas;
 
     // Mesas actualmente asignadas al mesero
     private ArrayList<Mesa> mesasAsignadas;
@@ -17,7 +18,9 @@ public class Mesero extends Persona {
     private int personasAtendidas;
 
     // Constructor: inicializa listas y valores base
-    public Mesero() {
+    public Mesero(String cedula, String nombre) {
+        super(cedula, nombre);
+        this.historialMesas = new ArrayList<>();
         this.mesasAsignadas = new ArrayList<>();
         this.personasAtendidas = 0;
     }
@@ -42,12 +45,12 @@ public class Mesero extends Persona {
 
         // Evita asignar la misma mesa dos veces
         if (mesasAsignadas.contains(mesa)) {
-            throw new IllegalStateException("La mesa ya está asignada a este mesero.");
+            throw new IllegalStateException("La mesa ya esta asignada a este mesero.");
         }
 
         // Limita a máximo 4 mesas por mesero
         if (!puedeAsignarseNuevaMesa()) {
-            throw new IllegalStateException("El mesero ya alcanzó el máximo de mesas asignadas (4).");
+            throw new IllegalStateException("El mesero ya alcanzo el maximo de mesas asignadas (4).");
         }
 
         // Agrega la mesa a la lista de asignadas
@@ -111,22 +114,5 @@ public class Mesero extends Persona {
         return super.toString() +
                 ", Mesas Asignadas: " + mesasAsignadas.size() +
                 ", Personas Atendidas: " + personasAtendidas;
-    }
-
-    // Hash basado en persona y cantidad de personas atendidas
-    @Override
-    public int hashCode() {
-        return Objects.hash(super.hashCode(), personasAtendidas);
-    }
-
-    // Dos meseros son iguales si coinciden como Persona y personas atendidas
-    @Override
-    public boolean equals(Object obj) {
-
-        if (!super.equals(obj)) return false;
-        if (getClass() != obj.getClass()) return false;
-
-        Mesero other = (Mesero) obj;
-        return personasAtendidas == other.personasAtendidas;
     }
 }

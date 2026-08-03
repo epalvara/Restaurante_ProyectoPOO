@@ -1,8 +1,11 @@
 package GestionDelMenu;
 
+import java.io.Serializable;
 import java.util.Objects;
 
-public abstract class Plato {
+public abstract class Plato implements Serializable {
+    
+    private static final long serialVersionUID = 1L;
 
     // Nombre del plato (identificador principal)
     protected String nombre;
@@ -13,8 +16,16 @@ public abstract class Plato {
     // Indica si el plato está disponible para ser pedido
     protected boolean disponible;
 
-    // Constructor vacío
-    public Plato() {
+    // Constructor completo con validación mediante setters
+    public Plato(String nombre, double precio, boolean disponible) {
+        setNombre(nombre);
+        setPrecio(precio);
+        setDisponibilidad(disponible);
+    }
+    
+    // Sobrecarga de constructor: por defecto todo plato nuevo nace disponible
+    public Plato(String nombre, double precio) {
+        this(nombre, precio, true);
     }
 
     // Retorna el nombre del plato
@@ -27,6 +38,7 @@ public abstract class Plato {
         if (nombre == null || nombre.trim().isEmpty()) {
             throw new IllegalArgumentException("El nombre no puede ser nulo o vacio.");
         }
+        
         this.nombre = nombre.trim();
     }
 
@@ -40,10 +52,17 @@ public abstract class Plato {
         if (precio < 0) {
             throw new IllegalArgumentException("El precio no puede ser negativo.");
         }
+        
         this.precio = precio;
     }
 
     // Retorna si el plato está disponible o no
+    public boolean isDisponibilidad() {
+        return disponible;
+    }
+
+    // Cambia el estado de disponibilidad del plato
+    // Mantiene compatibilidad con getter previo
     public boolean getDisponibilidad() {
         return disponible;
     }
@@ -66,18 +85,19 @@ public abstract class Plato {
     }
 
     // Hash basado en el nombre (identificador lógico del plato)
+    // Genera el hash code ignorando mayúsculas y minúsculas para mantener consistencia
     @Override
     public int hashCode() {
-        return Objects.hash(nombre);
+        return Objects.hash(nombre != null ? nombre.toLowerCase() : 0);
     }
 
-    // Dos platos se consideran iguales si tienen el mismo nombre
+    // Dos platos son iguales si sus nombres coinciden (sin importar mayúsculas)
     @Override
     public boolean equals(Object obj) {
         if (this == obj) return true;
         if (obj == null || getClass() != obj.getClass()) return false;
 
         Plato other = (Plato) obj;
-        return Objects.equals(nombre, other.nombre);
+        return nombre != null && nombre.equalsIgnoreCase(other.nombre);
     }
 }

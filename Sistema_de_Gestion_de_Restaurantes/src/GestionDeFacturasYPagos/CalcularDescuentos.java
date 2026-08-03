@@ -4,44 +4,40 @@ import GestionDeClientes.Cliente;
 
 public class CalcularDescuentos {
 
-    // Calcula el descuento de cliente frecuente (10%) si el cliente tiene descuentos disponibles
+    // Aplica descuento de cliente frecuente (20%) si califica
     public double calcularDescuentoClienteFrecuente(Cliente cliente, double total) {
-
-        // Validación del cliente
         if (cliente == null) {
-            throw new IllegalArgumentException("Cliente invalido.");
+            throw new IllegalArgumentException("El cliente proporcionado no puede ser nulo.");
+        }
+        if (total < 0) {
+            throw new IllegalArgumentException("El total base no puede ser negativo.");
         }
 
-        // Si el cliente tiene descuento disponible, aplica 20% del total
         if (cliente.tieneDescuentoDisponible()) {
             return total * 0.20;
         }
 
-        // Si no tiene descuento, no se aplica nada
-        return 0;
+        return 0.0;
     }
 
-    // Calcula el descuento basado en un cupón (porcentaje ingresado)
+    // Calcula valor monetario del descuento mediante porcentaje
     public double calcularDescuentoCupon(double total, double porcentaje) {
-
-        // Validación del porcentaje (debe estar entre 0 y 100)
+        if (total < 0) {
+            throw new IllegalArgumentException("El total base no puede ser negativo.");
+        }
         if (porcentaje < 0 || porcentaje > 100) {
-            throw new IllegalArgumentException("Porcentaje invalido.");
+            throw new IllegalArgumentException("El porcentaje de descuento debe estar entre 0 y 100.");
         }
 
-        // Conversión del porcentaje a valor decimal
         return total * (porcentaje / 100.0);
     }
 
-    // Aplica el descuento al total y devuelve el valor final a pagar
+    // Aplica el descuento al total devolviendo el neto
     public double aplicarDescuentoFinal(double total, double descuento) {
-
-        // Validación para evitar descuentos negativos o mayores al total
         if (descuento < 0 || descuento > total) {
-            throw new IllegalArgumentException("Descuento invalido.");
+            throw new IllegalArgumentException("El valor del descuento es invalido o excede el total.");
         }
 
-        // Retorna el total menos el descuento
         return total - descuento;
     }
 }

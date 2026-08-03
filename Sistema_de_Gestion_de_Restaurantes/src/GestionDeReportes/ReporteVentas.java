@@ -2,34 +2,32 @@ package GestionDeReportes;
 
 import GestionDeFacturasYPagos.Factura;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 
 public class ReporteVentas {
 
-    // Fecha en la que se genera el reporte de ventas
+    // Fecha y hora de generacion del reporte
     private LocalDateTime fecha;
 
-    // Constructor: al crear el objeto se guarda la fecha actual
+    // Constructor base
     public ReporteVentas() {
         this.fecha = LocalDateTime.now();
     }
 
-    // Devuelve la fecha en la que se generó el reporte
+    // Obtiene la fecha de generacion
     public LocalDateTime getFechaGeneracion() {
         return fecha;
     }
 
-    // Calcula el total de dinero generado por todas las facturas
+    // Acumula el valor monetario total de todas las facturas emitidas
     public double calcularTotalVentas(ArrayList<Factura> facturas) {
-
-        // Validación: la lista no puede ser nula
         if (facturas == null) {
             throw new IllegalArgumentException("La lista de facturas no puede ser nula.");
         }
 
-        double total = 0;
+        double total = 0.0;
 
-        // Suma el total de cada factura
         for (Factura f : facturas) {
             if (f != null) {
                 total += f.getTotal();
@@ -39,17 +37,14 @@ public class ReporteVentas {
         return total;
     }
 
-    // Cuenta cuántas ventas (facturas válidas) existen en la lista
+    // Cuenta el numero total de facturas validas registradas
     public int contarVentas(ArrayList<Factura> facturas) {
-
-        // Validación de entrada
         if (facturas == null) {
             throw new IllegalArgumentException("La lista de facturas no puede ser nula.");
         }
 
         int count = 0;
 
-        // Incrementa el contador por cada factura no nula
         for (Factura f : facturas) {
             if (f != null) {
                 count++;
@@ -59,12 +54,21 @@ public class ReporteVentas {
         return count;
     }
 
-    // Genera un resumen general de ventas
-    // Incluye total de dinero, cantidad de ventas y fecha del reporte
+    // Genera el informe textual consolidado de ventas
     public String generarResumenVentas(ArrayList<Factura> facturas) {
+        int totalFacturas = contarVentas(facturas);
+        double totalDinero = calcularTotalVentas(facturas);
+        double promedio = totalFacturas > 0 ? totalDinero / totalFacturas : 0.0;
 
-        return "Total ventas: " + calcularTotalVentas(facturas) +
-               ", Cantidad ventas: " + contarVentas(facturas) +
-               ", Fecha: " + fecha;
+        StringBuilder sb = new StringBuilder();
+        sb.append("===== RESUMEN CONSOLIDADO DE VENTAS =====\n");
+        sb.append("Facturas emitidas: ").append(totalFacturas).append("\n");
+        sb.append("Total ingresado: $").append(String.format("%.2f", totalDinero)).append("\n");
+        sb.append("Promedio por factura: $").append(String.format("%.2f", promedio)).append("\n");
+
+        DateTimeFormatter fmt = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+        sb.append("Fecha de emision: ").append(fecha.format(fmt));
+
+        return sb.toString();
     }
 }

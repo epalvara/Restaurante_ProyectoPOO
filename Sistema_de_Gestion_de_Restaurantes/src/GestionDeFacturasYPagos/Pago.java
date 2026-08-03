@@ -1,23 +1,38 @@
 package GestionDeFacturasYPagos;
 
+import java.io.Serializable;
 import java.util.Objects;
 
-public class Pago {
+public class Pago implements Serializable {
 
-    // Atributo: dinero pagado en efectivo
+    private static final long serialVersionUID = 1L;
+
+    // Dinero abonado en efectivo
     private double efectivo;
 
-    // Atributo: dinero pagado con tarjeta
+    // Dinero abonado con tarjeta
     private double tarjeta;
 
-    // Atributo: dinero pagado por transferencia bancaria
+    // Dinero abonado por transferencia bancaria
     private double transferencia;
 
-    // Atributo: total acumulado de todos los métodos de pago
+    // Total acumulado de todos los metodos de pago
     private double totalPagado;
 
-    // Constructor vacío
+    // Constructor base
     public Pago() {
+        this.efectivo = 0.0;
+        this.tarjeta = 0.0;
+        this.transferencia = 0.0;
+        this.totalPagado = 0.0;
+    }
+
+    // Constructor completo
+    public Pago(double efectivo, double tarjeta, double transferencia) {
+        this();
+        if (efectivo > 0) registrarPagoEfectivo(efectivo);
+        if (tarjeta > 0) registrarPagoTarjeta(tarjeta);
+        if (transferencia > 0) registrarPagoTransferencia(transferencia);
     }
 
     // Obtiene el monto pagado en efectivo
@@ -35,85 +50,73 @@ public class Pago {
         return transferencia;
     }
 
-    // Obtiene el total acumulado de todos los pagos
+    // Obtiene el total acumulado pagado
     public double getTotalPagado() {
         return totalPagado;
     }
 
-    // Registra un pago en efectivo
+    // Registra abono en efectivo con validacion
     public void registrarPagoEfectivo(double monto) {
-
-        // Validación para evitar montos negativos
         if (monto < 0) {
-            throw new IllegalArgumentException("Monto invalido.");
+            throw new IllegalArgumentException("El monto ingresado no puede ser negativo.");
         }
-
-        // Suma el monto al efectivo
         this.efectivo += monto;
-
-        // Actualiza el total pagado
         calcularTotalPagado();
     }
 
-    // Registra un pago con tarjeta
+    // Registra abono con tarjeta con validacion
     public void registrarPagoTarjeta(double monto) {
-
         if (monto < 0) {
-            throw new IllegalArgumentException("Monto invalido.");
+            throw new IllegalArgumentException("El monto ingresado no puede ser negativo.");
         }
-
         this.tarjeta += monto;
-
         calcularTotalPagado();
     }
 
-    // Registra un pago por transferencia
+    // Registra abono por transferencia con validacion
     public void registrarPagoTransferencia(double monto) {
-
         if (monto < 0) {
-            throw new IllegalArgumentException("Monto invalido.");
+            throw new IllegalArgumentException("El monto ingresado no puede ser negativo.");
         }
-
         this.transferencia += monto;
-
         calcularTotalPagado();
     }
 
-    // Calcula el total general pagado sumando todos los métodos
+    // Recalcula la suma total de los abonos
     public double calcularTotalPagado() {
         this.totalPagado = efectivo + tarjeta + transferencia;
         return totalPagado;
     }
 
-    // Verifica si el pago cubre o supera el total de la factura
+    // Comprueba si el monto abonado cubre o excede el total de la factura
     public boolean esPagoCompleto(double totalFactura) {
         return totalPagado >= totalFactura;
     }
 
-    // Representación en texto del objeto Pago
+    // Representacion en texto
     @Override
     public String toString() {
-        return "Efectivo: " + efectivo +
-                ", Tarjeta: " + tarjeta +
-                ", Transferencia: " + transferencia +
-                ", Total Pagado: " + totalPagado;
+        return "Efectivo: $" + String.format("%.2f", efectivo) +
+               ", Tarjeta: $" + String.format("%.2f", tarjeta) +
+               ", Transferencia: $" + String.format("%.2f", transferencia) +
+               ", Total Pagado: $" + String.format("%.2f", totalPagado);
     }
 
-    // Hash basado en los métodos de pago
+    // Hash code basado en los saldos de pago
     @Override
     public int hashCode() {
         return Objects.hash(efectivo, tarjeta, transferencia);
     }
 
-    // Dos pagos son iguales si coinciden los montos de cada método
+    // Dos pagos son iguales si coinciden en todos sus saldos por metodo
     @Override
     public boolean equals(Object obj) {
         if (this == obj) return true;
-        if (!(obj instanceof Pago)) return false;
+        if (obj == null || getClass() != obj.getClass()) return false;
 
         Pago other = (Pago) obj;
-        return Double.compare(efectivo, other.efectivo) == 0
-                && Double.compare(tarjeta, other.tarjeta) == 0
-                && Double.compare(transferencia, other.transferencia) == 0;
+        return Double.compare(efectivo, other.efectivo) == 0 &&
+               Double.compare(tarjeta, other.tarjeta) == 0 &&
+               Double.compare(transferencia, other.transferencia) == 0;
     }
 }

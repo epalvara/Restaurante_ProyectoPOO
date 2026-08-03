@@ -1,9 +1,12 @@
 package GestionDeMesasYReservas;
 
+import java.io.Serializable;
 import GestionDeClientes.Cliente;
 import java.util.Objects;
 
-public class Mesa {
+public class Mesa implements Serializable {
+    
+    private static final long serialVersionUID = 1L;
 
     // Identificador numérico de la mesa
     private int numero;
@@ -23,9 +26,21 @@ public class Mesa {
     // Cliente actualmente sentado en la mesa
     private Cliente clienteActual;
 
-    // Constructor: inicializa la mesa como LIBRE al crearla
-    public Mesa() {
+    // Constructor completo con numero y capacidad explicita
+    public Mesa(int numero, int capacidad) {
+        setNumero(numero);
+        if (capacidad > 0) {
+            setCapacidad(capacidad);
+        }
         this.estado = EstadoMesa.LIBRE;
+        this.personasOcupando = 0;
+        this.clienteActual = null;
+        this.reservaActiva = null;
+    }
+
+    // Constructor sobrecargado: asigna capacidad automatica segun el numero de mesa
+    public Mesa(int numero) {
+        this(numero, 0);
     }
 
     // Obtiene el número de la mesa
@@ -33,46 +48,24 @@ public class Mesa {
         return numero;
     }
 
-    // Establece el número de la mesa y asigna capacidad predeterminada según rango
+    // Establece el numero de la mesa y asigna capacidad predeterminada segun el rango
     public void setNumero(int numero) {
-
         if (numero <= 0) {
             throw new IllegalArgumentException("El numero de mesa debe ser mayor a cero.");
         }
 
         this.numero = numero;
 
-        // Asignación automática de capacidad para mesas predefinidas
-        switch (numero) {
-
-            case 1:
-            case 2:
-            case 3:
-                capacidad = 2;
-                break;
-
-            case 4:
-            case 5:
-            case 6:
-                capacidad = 4;
-                break;
-
-            case 7:
-            case 8:
-                capacidad = 6;
-                break;
-
-            case 9:
-                capacidad = 8;
-                break;
-
-            case 10:
-                capacidad = 10;
-                break;
-
-            default:
-                // Mesas nuevas deben definir su capacidad manualmente
-                capacidad = 0;
+        // Asignacion automatica de capacidad si no ha sido definida previamente
+        if (this.capacidad == 0) {
+            switch (numero) {
+                case 1, 2, 3 -> this.capacidad = 2;
+                case 4, 5, 6 -> this.capacidad = 4;
+                case 7, 8 -> this.capacidad = 6;
+                case 9 -> this.capacidad = 8;
+                case 10 -> this.capacidad = 10;
+                default -> this.capacidad = 4;
+            }
         }
     }
 
@@ -81,12 +74,12 @@ public class Mesa {
         return capacidad;
     }
 
-    // Establece la capacidad de la mesa con validación
+    // Establece la capacidad de la mesa con validacion
     public void setCapacidad(int capacidad) {
         if (capacidad <= 0) {
             throw new IllegalArgumentException("La capacidad debe ser mayor que cero.");
         }
-
+        
         this.capacidad = capacidad;
     }
 
@@ -95,11 +88,12 @@ public class Mesa {
         return estado;
     }
 
-    // Establece el estado de la mesa (LIBRE, OCUPADA, RESERVADA)
+    // Establece el estado de la mesa con validacion
     public void setEstado(EstadoMesa estado) {
         if (estado == null) {
             throw new IllegalArgumentException("El estado no puede ser nulo.");
         }
+        
         this.estado = estado;
     }
 
@@ -108,52 +102,57 @@ public class Mesa {
         return reservaActiva;
     }
 
-    // Asigna una reserva a la mesa y cambia su estado a RESERVADA
+    // Asigna una reserva a la mesa y actualiza su estado
     public void setReservaActiva(Reserva reservaActiva) {
         this.reservaActiva = reservaActiva;
 
         if (reservaActiva != null) {
             this.estado = EstadoMesa.RESERVADA;
+        } else if (this.estado == EstadoMesa.RESERVADA) {
+            this.estado = EstadoMesa.LIBRE;
         }
     }
 
-    // Obtiene cuántas personas están ocupando la mesa
+    // Obtiene el numero de personas que estan ocupando la mesa
     public int getPersonasOcupando() {
         return personasOcupando;
     }
 
-    // Define cuántas personas están en la mesa
+    // Define cuantas personas estan ocupando la mesa con validacion
     public void setPersonasOcupando(int personasOcupando) {
+        if (personasOcupando < 0) {
+            throw new IllegalArgumentException("El numero de personas no puede ser negativo.");
+        }
+        
         this.personasOcupando = personasOcupando;
     }
 
-    // Obtiene el cliente actualmente sentado en la mesa
+    // Obtiene el cliente actualmente sentado
     public Cliente getClienteActual() {
         return clienteActual;
     }
 
-    // Asigna el cliente actual a la mesa
+    // Asigna el cliente actual
     public void setClienteActual(Cliente clienteActual) {
         this.clienteActual = clienteActual;
     }
 
-    // Verifica si la mesa está disponible (LIBRE)
+    // Verifica si la mesa esta disponible para ser ocupada
     public boolean estaDisponible() {
-        this.reservaActiva = null; // elimina reserva activa al consultar disponibilidad
         return estado == EstadoMesa.LIBRE;
     }
 
-    // Verifica si la mesa está reservada
+    // Verifica si la mesa esta reservada
     public boolean estaReservada() {
         return estado == EstadoMesa.RESERVADA;
     }
 
-    // Verifica si la mesa está ocupada
+    // Verifica si la mesa esta ocupada
     public boolean estaOcupada() {
         return estado == EstadoMesa.OCUPADA;
     }
 
-    // Representación en texto de la mesa
+    // Representacion en texto de la mesa
     @Override
     public String toString() {
         return "Mesa #" + numero +
@@ -161,17 +160,17 @@ public class Mesa {
                ", Estado: " + estado;
     }
 
-    // Hash basado en el número de mesa (identificador único)
+    // Hash basado exclusivamente en el numero de mesa
     @Override
     public int hashCode() {
         return Objects.hash(numero);
     }
 
-    // Dos mesas son iguales si tienen el mismo número
+    // Dos mesas son iguales si coinciden en su numero de identificacion
     @Override
     public boolean equals(Object obj) {
         if (this == obj) return true;
-        if (!(obj instanceof Mesa)) return false;
+        if (obj == null || getClass() != obj.getClass()) return false;
 
         Mesa other = (Mesa) obj;
         return numero == other.numero;

@@ -1,76 +1,72 @@
 package GestionDeMesasYReservas;
 
+import java.io.Serializable;
 import java.time.LocalTime;
 import java.util.Objects;
 
-public class Reserva {
+public class Reserva implements Serializable {
+
+    private static final long serialVersionUID = 1L;
 
     // Nombre del cliente que realiza la reserva
     private String nombreCliente;
 
-    // Hora en la que el cliente tiene programada su llegada
+    // Hora programada de llegada
     private LocalTime horaLlegada;
 
-    // Constructor vacío
-    public Reserva() {
+    // Constructor completo con validacion
+    public Reserva(String nombreCliente, LocalTime horaLlegada) {
+        setNombreCliente(nombreCliente);
+        setHoraLlegada(horaLlegada);
     }
 
-    // Obtiene el nombre del cliente de la reserva
+    // Obtiene el nombre del cliente
     public String getNombreCliente() {
         return nombreCliente;
     }
 
-    // Establece el nombre del cliente con validación
+    // Establece el nombre del cliente con validacion de no nulo o vacio
     public void setNombreCliente(String nombreCliente) {
-
-        // Validación: no puede ser nulo ni vacío
         if (nombreCliente == null || nombreCliente.trim().isEmpty()) {
             throw new IllegalArgumentException("El nombre del cliente no puede ser nulo o vacio.");
         }
-
-        // Limpieza de espacios innecesarios
         this.nombreCliente = nombreCliente.trim();
     }
 
-    // Obtiene la hora de llegada de la reserva
+    // Obtiene la hora de llegada
     public LocalTime getHoraLlegada() {
         return horaLlegada;
     }
 
-    // Establece la hora de llegada con validación
+    // Establece la hora de llegada con validacion
     public void setHoraLlegada(LocalTime horaLlegada) {
-
-        // Validación: no puede ser nula
         if (horaLlegada == null) {
             throw new IllegalArgumentException("La hora de llegada no puede ser nula.");
         }
-
         this.horaLlegada = horaLlegada;
     }
 
-    // Representación en texto del objeto Reserva
+    // Representacion en texto de la reserva
     @Override
     public String toString() {
         return "Cliente: " + nombreCliente +
-                ", Hora llegada: " + horaLlegada;
+               ", Hora llegada: " + horaLlegada;
     }
 
-    // Hash basado en nombre del cliente y hora de llegada
+    // Genera el hash code basado en cliente e hora
     @Override
     public int hashCode() {
-        return Objects.hash(nombreCliente, horaLlegada);
+        return Objects.hash(nombreCliente != null ? nombreCliente.toLowerCase() : 0, horaLlegada);
     }
 
-    // Dos reservas son iguales si coinciden nombre del cliente y hora
+    // Dos reservas son iguales si coinciden el cliente y la hora de llegada
     @Override
     public boolean equals(Object obj) {
-
         if (this == obj) return true;
-        if (!(obj instanceof Reserva)) return false;
+        if (obj == null || getClass() != obj.getClass()) return false;
 
         Reserva other = (Reserva) obj;
-
-        return Objects.equals(nombreCliente, other.nombreCliente)
-                && Objects.equals(horaLlegada, other.horaLlegada);
+        return Objects.equals(horaLlegada, other.horaLlegada) &&
+               nombreCliente != null && nombreCliente.equalsIgnoreCase(other.nombreCliente);
     }
 }

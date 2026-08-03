@@ -1,8 +1,8 @@
 package GestionDeClientes;
 
-import java.util.Objects;
-
 public class Cliente extends Persona {
+    
+    private static final long serialVersionUID = 1L;
 
     // Atributos
     private String telefono;
@@ -11,7 +11,12 @@ public class Cliente extends Persona {
     private int descuentosDisponibles;
 
     // Constructor vacío
-    public Cliente() {
+    public Cliente(String cedula, String  nombre, String telefono, String correoElectronico, int visitasMes, int descuentosDisponibles) {
+        super(cedula, nombre);
+        setTelefono(telefono);
+        setCorreoElectronico(correoElectronico);
+        setVisitasMes(visitasMes);
+        setDescuentosDisponibles(descuentosDisponibles);
     }
 
     // Obtiene el teléfono del cliente
@@ -21,14 +26,16 @@ public class Cliente extends Persona {
 
     // Establece el teléfono del cliente con validación
     public void setTelefono(String telefono) {
-        telefono = telefono.trim();
-
-        if (telefono == null || telefono.isEmpty()) {
+        if (telefono == null || telefono.trim().isEmpty()) {
             throw new IllegalArgumentException("El telefono no puede ser nulo o vacio.");
         }
+        
+        telefono = telefono.trim();
+        
         if (!telefono.matches("\\d{10}")) {
             throw new IllegalArgumentException("El numero de telefono ingresado debe contener 10 digitos numericos");
         }
+        
         this.telefono = telefono;
     }
 
@@ -38,11 +45,12 @@ public class Cliente extends Persona {
     }
 
     // Establece el correo electrónico con validación de formato
-    public void setCorreoElectronico(String correoElectronico) {
-        String correo = correoElectronico.trim();
-        if (correo == null || correo.isEmpty()) {
+    public void setCorreoElectronico(String correoElectronico) {        
+        if (correoElectronico == null || correoElectronico.trim().isEmpty()) {
             throw new IllegalArgumentException("El correo electrónico no puede ser nulo o vacío.");
         }
+        
+        String correo = correoElectronico.trim();
         
         String regex = "^[\\w._%+-]+@[\\w.-]+\\.[a-zA-Z]{2,}$";
 
@@ -63,6 +71,7 @@ public class Cliente extends Persona {
         if (visitasMes < 0) {
             throw new IllegalArgumentException("Las visitas no pueden ser negativas.");
         }
+        
         this.visitasMes = visitasMes;
     }
 
@@ -81,6 +90,7 @@ public class Cliente extends Persona {
         if (descuentosDisponibles < 0) {
             throw new IllegalArgumentException("Los descuentos no pueden ser negativos.");
         }
+        
         this.descuentosDisponibles = descuentosDisponibles;
     }
 
@@ -89,6 +99,7 @@ public class Cliente extends Persona {
         if (descuentosDisponibles <= 0) {
             throw new IllegalStateException("No hay descuentos disponibles.");
         }
+        
         this.descuentosDisponibles--;
     }
 
@@ -103,24 +114,7 @@ public class Cliente extends Persona {
         return super.toString() +
                 ", Telefono: " + telefono +
                 ", Correo: " + correoElectronico +
-                ", Visitas Mes: " + visitasMes +
+                ", Visitas al mes: " + visitasMes +
                 ", Descuentos: " + descuentosDisponibles;
-    }
-
-    // Hash basado en teléfono y correo
-    @Override
-    public int hashCode() {
-        return Objects.hash(super.hashCode(), telefono, correoElectronico);
-    }
-
-    // Comparación entre clientes
-    @Override
-    public boolean equals(Object obj) {
-        if (!super.equals(obj)) return false;
-        if (getClass() != obj.getClass()) return false;
-
-        Cliente other = (Cliente) obj;
-        return Objects.equals(telefono, other.telefono)
-                && Objects.equals(correoElectronico, other.correoElectronico);
     }
 }

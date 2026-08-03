@@ -1,101 +1,88 @@
 package GestionDeReportes;
 
-import GestionDePedidos.Pedido;
 import GestionDeMesasYReservas.Mesa;
+import GestionDePedidos.Pedido;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.time.format.DateTimeFormatter;
-import java.util.*;
+import java.util.Map;
 
 public class ReporteMesasMasUtilizadas {
 
-    // Fecha en la que se genera el reporte
+    // Fecha y hora de generacion del reporte
     private LocalDateTime fecha;
 
-    // Constructor: inicializa la fecha actual del sistema
+    // Constructor base
     public ReporteMesasMasUtilizadas() {
         this.fecha = LocalDateTime.now();
     }
 
-    // Devuelve la fecha de generación del reporte
+    // Obtiene la fecha de generacion
     public LocalDateTime getFechaGeneracion() {
         return fecha;
     }
 
-    // CÁLCULO DE USO DE MESAS
-    // Cuenta cuántas veces ha sido utilizada cada mesa según los pedidos
+    // Cuenta las comandas asociadas a cada mesa
     public HashMap<Mesa, Integer> calcularUsoMesas(ArrayList<Pedido> pedidos) {
-
-        // Validación de entrada
         if (pedidos == null) {
-            throw new IllegalArgumentException("Lista invalida.");
+            throw new IllegalArgumentException("La lista de pedidos no puede ser nula.");
         }
 
-        // Mapa donde: Mesa -> cantidad de veces usada
         HashMap<Mesa, Integer> mapa = new HashMap<>();
 
-        // Recorre todos los pedidos para contar usos por mesa
         for (Pedido p : pedidos) {
-
-            // Ignora pedidos o mesas nulas
             if (p == null || p.getMesa() == null) continue;
-
             Mesa m = p.getMesa();
-
-            // Incrementa el contador de uso de la mesa
             mapa.put(m, mapa.getOrDefault(m, 0) + 1);
         }
 
         return mapa;
     }
 
-    // Incrementa manualmente el uso de una mesa en el mapa
+    // Incrementa el contador de uso de una mesa especificamente
     public void incrementarUsoMesa(HashMap<Mesa, Integer> mapa, Mesa mesa) {
-
-        // Validación de la mesa
-        if (mesa == null) {
-            throw new IllegalArgumentException("Mesa invalida.");
+        if (mapa == null || mesa == null) {
+            throw new IllegalArgumentException("El mapa y la mesa no pueden ser nulos.");
         }
-
-        // Suma 1 al contador existente o lo inicializa en 1
         mapa.put(mesa, mapa.getOrDefault(mesa, 0) + 1);
     }
 
-    // (Actualmente no ordena realmente, solo devuelve el mapa en texto)
-    public String ordenarMesas(HashMap<Mesa, Integer> mapa) {
-        return mapa.toString();
-    }
-
-    // GENERACIÓN DEL REPORTE FINAL
-    public String generarReporte(ArrayList<Pedido> pedidos) {
-
-        // Calcula uso de mesas a partir de los pedidos
-        HashMap<Mesa, Integer> mapa = calcularUsoMesas(pedidos);
-
-        StringBuilder sb = new StringBuilder();
-
-        // Encabezado del reporte
-        sb.append("Uso de mesas:\n");
-
-        // Recorre cada entrada (mesa -> cantidad de usos)
-        for (Map.Entry<Mesa, Integer> entry : mapa.entrySet()) {
-
-            Mesa m = entry.getKey();        // Mesa
-            Integer veces = entry.getValue(); // Número de usos
-
-            sb.append(m)
-              .append(", Numero de veces ocupada: ")
-              .append(veces)
-              .append("\n");
+    // Ordena y retorna las entradas del mapa en orden descendente por cantidad de usos
+    public ArrayList<Map.Entry<Mesa, Integer>> obtenerRankingMesas(HashMap<Mesa, Integer> mapa) {
+        if (mapa == null) {
+            throw new IllegalArgumentException("El mapa de uso de mesas no puede ser nulo.");
         }
 
-        // Formato de fecha del reporte
-        DateTimeFormatter fmt = DateTimeFormatter.ofPattern("yyyy-MM-dd");
+        ArrayList<Map.Entry<Mesa, Integer>> lista = new ArrayList<>(mapa.entrySet());
+        lista.sort((a, b) -> b.getValue().compareTo(a.getValue()));
+        return lista;
+    }
 
-        // Agrega la fecha de generación al final
-        sb.append("Fecha: ")
-          .append(fecha.format(fmt));
+    // Genera el informe textual del uso de mesas
+    public String generarReporte(ArrayList<Pedido> pedidos) {
+        HashMap<Mesa, Integer> mapa = calcularUsoMesas(pedidos);
+        ArrayList<Map.Entry<Mesa, Integer>> ranking = obtenerRankingMesas(mapa);
+
+        StringBuilder sb = new StringBuilder();
+        sb.append("===== RANKING DE USO DE MESAS =====\n");
+
+        if (ranking.isEmpty()) {
+            sb.append("No hay registros de comandas para calcular el uso de mesas.\n");
+        } else {
+            int posicion = 1;
+            for (Map.Entry<Mesa, Integer> entry : ranking) {
+                Mesa m = entry.getKey();
+                Integer veces = entry.getValue();
+
+                sb.append(posicion++).append(". Mesa #").append(m.getNumero())
+                  .append(" -> Numero de veces ocupada: ").append(veces)
+                  .append("\n");
+            }
+        }
+
+        DateTimeFormatter fmt = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+        sb.append("Fecha de emision: ").append(fecha.format(fmt));
 
         return sb.toString();
     }
